@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5ef">
+    <title data-i18n="document.title">Encanto del Norte</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido" data-i18n="common.skip">Saltar al contenido</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="https://encantodelnorte.es/" aria-label="Encanto del Norte, inicio" data-i18n-aria-label="brand.label">
+          <span class="brand-name">Encanto</span>
+          <span class="brand-subtitle">del Norte</span>
+        </a>
+
+        <div class="header-tools">
+          <label class="language-picker" for="language-select">
+            <span class="visually-hidden" id="language-label" data-i18n="language.label">Idioma</span>
+            <select id="language-select" aria-labelledby="language-label">
+              <option value="es">Español</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </label>
+
+          <button
+            class="nav-toggle"
+            type="button"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Abrir menú de navegación"
+          >
+            <span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="nav-toggle-text">Menú</span>
+          </button>
+        </div>
+
+        <nav class="primary-nav" id="primary-navigation" aria-label="Navegación principal" data-i18n-aria-label="nav.label">
+          <a aria-current="page" href="#inicio" data-i18n="nav.home">Inicio</a>
+          <a href="#sobre-nosotros" data-i18n="nav.about">Sobre nosotros</a>
+          <a href="#carta" data-i18n="nav.menu">Menú</a>
+          <a href="#contacto" data-i18n="nav.contact">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="contenido" tabindex="-1">
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="hero.eyebrow">Cocina casera · Guadalajara</span></p>
+            <h1 id="hero-title"><span class="hero-title-prefix" data-i18n="hero.titlePrefix">Sabores que</span><span data-i18n="hero.titleAccent">reúnen</span></h1>
+            <p class="hero-description" data-i18n="hero.description">Recetas de siempre, ingredientes frescos y un lugar acogedor para disfrutar alrededor de la mesa.</p>
+            <div class="hero-actions">
+              <a class="button button--primary" href="https://encantodelnorte.es/menu/">
+                <span data-i18n="hero.menuButton">Descubre la carta</span> <span aria-hidden="true">↗</span>
+              </a>
+              <a class="button button--text" href="#contacto" data-i18n="hero.contactButton">Reserva o consulta</a>
+            </div>
+            <p class="hero-note" data-i18n="hero.note">Tradición en cada plato. Encanto en cada encuentro.</p>
+          </div>
+
+          <figure class="hero-visual">
+            <img
+              class="hero-image"
+              src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&amp;fit=crop&amp;w=1200&amp;q=85"
+              alt="Comedor de restaurante preparado para recibir a sus comensales"
+              data-i18n-alt="hero.imageAlt"
+              fetchpriority="high"
+            >
+            <figcaption class="hero-caption">
+              <span class="caption-mark" aria-hidden="true">✳</span>
+              <span><strong data-i18n="hero.captionTitle">Un lugar para compartir</strong><small data-i18n="hero.captionText">Bienvenidos a Encanto del Norte</small></span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="about" id="sobre-nosotros" aria-labelledby="about-title">
+        <div class="about-inner">
+          <figure class="about-visual">
+            <img
+              class="about-image"
+              src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&amp;fit=crop&amp;w=1100&amp;q=85"
+              alt="Interior cálido de un restaurante con mesas preparadas"
+              data-i18n-alt="about.imageAlt"
+              loading="lazy"
+            >
+            <figcaption class="about-caption" data-i18n="about.caption">Un espacio pensado para compartir</figcaption>
+          </figure>
+
+          <div class="about-copy">
+            <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="about.eyebrow">Tradición y cercanía</span></p>
+            <h2 id="about-title" data-i18n="about.title">Una historia alrededor de la mesa</h2>
+            <p data-i18n="about.paragraphOne">Encanto del Norte une cocina española de inspiración tradicional, productos seleccionados y un ambiente acogedor para disfrutar de cada visita.</p>
+            <p data-i18n="about.paragraphTwo">Cuidamos la experiencia de principio a fin, con un trato cercano y un espacio donde reunirse, celebrar y compartir buenos momentos.</p>
+            <a class="button button--primary" href="#contacto">
+              <span data-i18n="about.button">Ven a conocernos</span> <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="menu-preview" id="carta" aria-labelledby="menu-title">
+        <div class="menu-preview-inner">
+          <header class="menu-heading">
+            <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="menu.eyebrow">Cocina para compartir</span></p>
+            <h2 id="menu-title" data-i18n="menu.title">Nuestra carta</h2>
+            <p data-i18n="menu.description">Una selección de cocina tradicional para compartir en buena compañía.</p>
+          </header>
+
+          <p class="menu-disclaimer" id="menu-status" role="status" aria-live="polite">Cargando la carta desde la base de datos…</p>
+          <div class="menu-card-grid" id="menu-card-grid">
+            <article class="menu-card menu-card--takeaway">
+              <div class="menu-card-content">
+                <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="takeaway.eyebrow">Para disfrutar en casa</span></p>
+                <h3 data-i18n="takeaway.title">Comidas para llevar</h3>
+                <p class="menu-card-note" data-i18n="takeaway.description">Llámanos para consultar opciones y hacer tu pedido.</p>
+                <a class="button button--primary" href="tel:+34949094577" data-i18n-aria-label="takeaway.phoneLabel">949 094 577</a>
+              </div>
+            </article>
+          </div>
+
+          <p class="menu-disclaimer" data-i18n="menu.disclaimer">Los precios y la disponibilidad pueden cambiar. Confirma los detalles con el restaurante.</p>
+        </div>
+      </section>
+
+      <section class="contact-section" id="contacto" aria-labelledby="contact-title">
+        <div class="contact-inner">
+          <div class="contact-copy">
+            <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="contact.eyebrow">Estamos para ayudarte</span></p>
+            <h2 id="contact-title" data-i18n="contact.title">Reserva tu mesa</h2>
+            <p data-i18n="contact.description">¿Tienes una consulta o quieres organizar tu visita? Déjanos tus datos y cuéntanos cómo podemos ayudarte.</p>
+
+            <address class="contact-details">
+              <div class="contact-detail">
+                <span class="contact-icon" aria-hidden="true">⌖</span>
+                <span><strong data-i18n="contact.address">Dirección</strong><br>Av. de la Salinera<br>19005 Guadalajara</span>
+              </div>
+              <div class="contact-detail">
+                <span class="contact-icon" aria-hidden="true">↗</span>
+                <span><strong data-i18n="contact.phone">Teléfono</strong><br><a href="tel:+34949094577">949 094 577</a></span>
+              </div>
+            </address>
+          </div>
+
+          <form class="contact-form" id="contact-form">
+            <div class="form-heading">
+              <h3 data-i18n="form.title">Escríbenos</h3>
+              <p><span data-i18n="form.required">Los campos marcados con</span> <span aria-hidden="true">*</span> <span data-i18n="form.requiredSuffix">son obligatorios.</span></p>
+            </div>
+
+            <div class="form-field">
+              <label for="contact-name"><span data-i18n="form.name">Nombre completo</span> <span aria-hidden="true">*</span></label>
+              <input id="contact-name" name="name" type="text" autocomplete="name" required>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="contact-phone"><span data-i18n="form.phone">Teléfono</span> <span aria-hidden="true">*</span></label>
+                <input id="contact-phone" name="phone" type="tel" autocomplete="tel" required>
+              </div>
+              <div class="form-field">
+                <label for="contact-email"><span data-i18n="form.email">Correo electrónico</span> <span aria-hidden="true">*</span></label>
+                <input id="contact-email" name="email" type="email" autocomplete="email" required>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="contact-message"><span data-i18n="form.message">Mensaje</span> <span aria-hidden="true">*</span></label>
+              <textarea id="contact-message" name="message" rows="4" required></textarea>
+            </div>
+
+            <label class="privacy-consent" for="contact-privacy">
+              <input id="contact-privacy" name="privacy" type="checkbox" required>
+              <span><span data-i18n="form.privacyPrefix">He leído la</span> <a href="https://encantodelnorte.es/politica-de-privacidad/" data-i18n="form.privacyLink">Política de privacidad</a> <span data-i18n="form.privacySuffix">y acepto las condiciones.</span></span>
+            </label>
+
+            <p class="form-demo-note" id="contact-status" role="status" aria-live="polite">
+              Formulario de demostración: los datos no se envían ni se guardan.
+            </p>
+            <button class="button button--primary form-submit" type="submit"><span data-i18n="form.submit">Enviar consulta</span> <span aria-hidden="true">↗</span></button>
+          </form>
+        </div>
+      </section>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../supabase/config.local.js"></script>
+    <script src="./translations.js" defer></script>
+    <script src="./script.js" defer></script>
+  </body>
+</html>

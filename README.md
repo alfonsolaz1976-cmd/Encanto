@@ -36,6 +36,10 @@ Ejecuta `supabase/setup.sql` en el SQL Editor del proyecto. El script crea tabla
 
 Para configurar otra copia, duplica `supabase/config.example.js` como `supabase/config.local.js` y completa la URL y la clave pública `publishable`/`anon`. El archivo local está excluido de Git.
 
+La web pública de `web_originao/` usa esa misma configuración y carga categorías, platos, descripciones y precios desde `encanto_menu_categories` y `encanto_products`; también respeta los productos desactivados y los marcados como no disponibles. Si falta la configuración o falla la conexión, muestra un aviso en lugar de sustituir la carta por datos estáticos.
+
+La web pública ofrece Español, English y Français. La interfaz y el catálogo actual tienen traducciones en `web_originao/translations.js`; si se añade un plato que aún no está traducido, se muestra su texto original de la base de datos. El idioma elegido se conserva en el navegador.
+
 Las políticas del SQL permiten que cualquier visitante anónimo con la clave pública lea y modifique las tablas; no hay autenticación ni sincronización en tiempo real. Es solo para probar con datos ficticios. No guardes clientes reales, contraseñas ni información operativa; dos sesiones simultáneas pueden sobrescribirse entre sí.
 
 ## Alcance y límites
