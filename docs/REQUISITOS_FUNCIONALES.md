@@ -47,4 +47,4 @@ Mesa: libre, reservada, ocupada, pendiente de cobro, cerrada.
 - Protección de datos personales y cumplimiento de normativa aplicable.
 
 ## Estado actual
-El contenido de este repositorio es una demo de interfaz con datos ficticios. Los requisitos anteriores describen el objetivo funcional; no significa que exista ya backend, persistencia, autenticación real, pagos, impresión o sincronización multi-dispositivo.
+El contenido de este repositorio es una demo con datos ficticios y persistencia del estado compartido en Supabase. La configuración actual permite acceso anónimo y no proporciona autenticación, sincronización en tiempo real o protección frente a cambios simultáneos; no incluye pagos ni impresión. No debe usarse con datos reales ni considerarse una configuración de producción.

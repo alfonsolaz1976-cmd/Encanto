@@ -1,56 +1,508 @@
--- Encanto demo: singleton JSON state for the static prototype.
--- DEMO ONLY: the anon role can read and modify this row. Never store real
+-- Encanto demo: relational tables for the shared prototype state.
+-- DEMO ONLY: anon users can read and modify this data. Never store real
 -- customer or operational data while using these policies.
 
-create table if not exists public.encanto_demo_state (
-  id text primary key check (id = 'encanto-demo'),
-  data jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now()
+create table if not exists public.encanto_menu_categories (
+  name text primary key,
+  position integer not null,
+  notice text
 );
 
-alter table public.encanto_demo_state enable row level security;
+create table if not exists public.encanto_clients (
+  id text primary key,
+  position integer not null,
+  name text not null,
+  phone text not null default '',
+  email text not null default '',
+  birth_date date,
+  observations text not null default ''
+);
 
-grant usage on schema public to anon;
-grant select, insert, update on public.encanto_demo_state to anon;
+create table if not exists public.encanto_suppliers (
+  id text primary key,
+  position integer not null,
+  name text not null,
+  category text not null,
+  contact text not null,
+  phone text not null default '',
+  email text not null default '',
+  status text not null,
+  last_order text not null default ''
+);
 
-drop policy if exists "Demo anon can read state" on public.encanto_demo_state;
-create policy "Demo anon can read state"
-  on public.encanto_demo_state
-  for select
-  to anon
-  using (id = 'encanto-demo');
+create table if not exists public.encanto_products (
+  id text primary key,
+  position integer not null,
+  name text not null,
+  description text not null,
+  price numeric(10, 2) check (price is null or price >= 0),
+  category text not null references public.encanto_menu_categories(name)
+    on update cascade on delete restrict,
+  icon text not null default '',
+  active boolean not null default true
+);
 
-drop policy if exists "Demo anon can initialize state" on public.encanto_demo_state;
-create policy "Demo anon can initialize state"
-  on public.encanto_demo_state
-  for insert
-  to anon
-  with check (id = 'encanto-demo');
+create table if not exists public.encanto_tables (
+  id text primary key,
+  position integer not null,
+  state text not null,
+  people integer not null default 0 check (people >= 0)
+);
 
-drop policy if exists "Demo anon can update state" on public.encanto_demo_state;
-create policy "Demo anon can update state"
-  on public.encanto_demo_state
-  for update
-  to anon
-  using (id = 'encanto-demo')
-  with check (id = 'encanto-demo');
+create table if not exists public.encanto_orders (
+  id text primary key,
+  position integer not null,
+  location text not null,
+  service_type text not null,
+  time_label text not null,
+  service_date date,
+  client_id text references public.encanto_clients(id) on delete set null,
+  client_name text not null default '',
+  status text not null,
+  source text
+);
 
-create or replace function public.encanto_demo_set_updated_at()
-returns trigger
-language plpgsql
-as $$
+create table if not exists public.encanto_order_items (
+  order_id text not null references public.encanto_orders(id) on delete cascade,
+  position integer not null,
+  product_id text references public.encanto_products(id) on delete set null,
+  name text not null,
+  quantity numeric(10, 2) not null check (quantity > 0),
+  unit_price numeric(10, 2) check (unit_price is null or unit_price >= 0),
+  station text not null,
+  status text not null,
+  primary key (order_id, position)
+);
+
+create table if not exists public.encanto_reservations (
+  id text primary key,
+  position integer not null,
+  client_id text references public.encanto_clients(id) on delete set null,
+  name text not null,
+  contact text not null,
+  reservation_date date not null,
+  reservation_time text not null,
+  people integer not null check (people > 0),
+  status text not null,
+  notes text not null default ''
+);
+
+create table if not exists public.encanto_purchase_needs (
+  id text primary key,
+  position integer not null,
+  item text not null,
+  quantity numeric(10, 2) not null check (quantity > 0),
+  unit text not null,
+  source text not null,
+  detail text not null default '',
+  status text not null,
+  supplier_id text references public.encanto_suppliers(id) on delete set null,
+  menu_item_name text,
+  order_id text references public.encanto_orders(id) on delete set null
+);
+
+create table if not exists public.encanto_weekly_menu_days (
+  week_start date not null,
+  service_date date not null,
+  first1 text not null default '',
+  first2 text not null default '',
+  first3 text not null default '',
+  second1 text not null default '',
+  second2 text not null default '',
+  second3 text not null default '',
+  dessert1 text not null default '',
+  dessert2 text not null default '',
+  dessert3 text not null default '',
+  primary key (week_start, service_date)
+);
+
+create table if not exists public.encanto_unavailable_menu_items (
+  name text primary key
+);
+
+create table if not exists public.encanto_demo_settings (
+  id text primary key check (id = 'shared'),
+  next_need_id integer not null,
+  next_menu_id integer not null,
+  next_client_id integer not null,
+  link_app_url text not null default '',
+  checkout_client_name text not null default ''
+);
+
+do $$
+declare
+  table_name text;
 begin
-  new.updated_at = now();
-  return new;
+  foreach table_name in array array[
+    'encanto_menu_categories',
+    'encanto_clients',
+    'encanto_suppliers',
+    'encanto_products',
+    'encanto_tables',
+    'encanto_orders',
+    'encanto_order_items',
+    'encanto_reservations',
+    'encanto_purchase_needs',
+    'encanto_weekly_menu_days',
+    'encanto_unavailable_menu_items',
+    'encanto_demo_settings'
+  ] loop
+    execute format('alter table public.%I enable row level security', table_name);
+    execute format('grant select, insert, update, delete on public.%I to anon', table_name);
+    execute format('drop policy if exists demo_anon_access on public.%I', table_name);
+    execute format(
+      'create policy demo_anon_access on public.%I for all to anon using (true) with check (true)',
+      table_name
+    );
+  end loop;
 end;
 $$;
 
-drop trigger if exists encanto_demo_state_updated_at on public.encanto_demo_state;
-create trigger encanto_demo_state_updated_at
-  before update on public.encanto_demo_state
-  for each row
-  execute function public.encanto_demo_set_updated_at();
+create or replace function public.encanto_demo_save_state(p_state jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  order_record jsonb;
+  item_record record;
+  week_record record;
+  day_record record;
+begin
+  if jsonb_typeof(p_state) <> 'object' or p_state->>'version' <> '1' then
+    raise exception 'Unsupported Encanto demo state version';
+  end if;
 
-insert into public.encanto_demo_state (id, data)
-values ('encanto-demo', '{}'::jsonb)
-on conflict (id) do nothing;
+  if jsonb_typeof(p_state->'menuCategories') <> 'array'
+    or jsonb_typeof(p_state->'menuCatalog') <> 'array'
+    or jsonb_typeof(p_state->'orders') <> 'array'
+    or jsonb_typeof(p_state->'tables') <> 'array'
+    or jsonb_typeof(p_state->'reservations') <> 'array'
+    or jsonb_typeof(p_state->'clients') <> 'array'
+    or jsonb_typeof(p_state->'suppliers') <> 'array'
+    or jsonb_typeof(p_state->'purchaseNeeds') <> 'array'
+    or jsonb_typeof(p_state->'weeklyMenus') <> 'object'
+    or jsonb_typeof(p_state->'unavailableMenuItems') <> 'array' then
+    raise exception 'Encanto demo state is missing a required collection';
+  end if;
+
+  delete from public.encanto_purchase_needs where true;
+  delete from public.encanto_reservations where true;
+  delete from public.encanto_order_items where true;
+  delete from public.encanto_orders where true;
+  delete from public.encanto_weekly_menu_days where true;
+  delete from public.encanto_unavailable_menu_items where true;
+  delete from public.encanto_tables where true;
+  delete from public.encanto_products where true;
+  delete from public.encanto_suppliers where true;
+  delete from public.encanto_clients where true;
+  delete from public.encanto_menu_categories where true;
+  delete from public.encanto_demo_settings where true;
+
+  insert into public.encanto_menu_categories (name, position, notice)
+  select category.name, category.position::integer,
+    p_state->'menuCategoryNotices'->>category.name
+  from jsonb_array_elements_text(p_state->'menuCategories')
+    with ordinality as category(name, position);
+
+  insert into public.encanto_clients (
+    id, position, name, phone, email, birth_date, observations
+  )
+  select client.value->>'id', client.position::integer, client.value->>'name',
+    coalesce(client.value->>'phone', ''), coalesce(client.value->>'email', ''),
+    nullif(client.value->>'birthDate', '')::date,
+    coalesce(client.value->>'observations', '')
+  from jsonb_array_elements(p_state->'clients')
+    with ordinality as client(value, position);
+
+  insert into public.encanto_suppliers (
+    id, position, name, category, contact, phone, email, status, last_order
+  )
+  select supplier.value->>'id', supplier.position::integer,
+    supplier.value->>'name', supplier.value->>'category',
+    coalesce(supplier.value->>'contact', ''),
+    coalesce(supplier.value->>'phone', ''), coalesce(supplier.value->>'email', ''),
+    supplier.value->>'status', coalesce(supplier.value->>'lastOrder', '')
+  from jsonb_array_elements(p_state->'suppliers')
+    with ordinality as supplier(value, position);
+
+  insert into public.encanto_products (
+    id, position, name, description, price, category, icon, active
+  )
+  select product.value->>'id', product.position::integer,
+    product.value->>'name', product.value->>'description',
+    nullif(product.value->>'price', '')::numeric, product.value->>'category',
+    coalesce(product.value->>'icon', ''), coalesce((product.value->>'active')::boolean, true)
+  from jsonb_array_elements(p_state->'menuCatalog')
+    with ordinality as product(value, position);
+
+  insert into public.encanto_tables (id, position, state, people)
+  select table_record.value->>'id', table_record.position::integer,
+    table_record.value->>'state', coalesce((table_record.value->>'people')::integer, 0)
+  from jsonb_array_elements(p_state->'tables')
+    with ordinality as table_record(value, position);
+
+  insert into public.encanto_orders (
+    id, position, location, service_type, time_label, service_date,
+    client_id, client_name, status, source
+  )
+  select order_data.value->>'id', order_data.position::integer,
+    order_data.value->>'where', order_data.value->>'type',
+    coalesce(order_data.value->>'time', ''),
+    nullif(order_data.value->>'date', '')::date,
+    nullif(order_data.value->>'clientId', ''),
+    coalesce(order_data.value->>'clientName', ''),
+    order_data.value->>'status', order_data.value->>'source'
+  from jsonb_array_elements(p_state->'orders')
+    with ordinality as order_data(value, position);
+
+  for order_record in
+    select value from jsonb_array_elements(p_state->'orders')
+  loop
+    if jsonb_typeof(order_record->'items') <> 'array' then
+      raise exception 'Order % must contain an items array', order_record->>'id';
+    end if;
+
+    for item_record in
+      select value, ordinality
+      from jsonb_array_elements(order_record->'items') with ordinality
+    loop
+      insert into public.encanto_order_items (
+        order_id, position, product_id, name, quantity, unit_price, station, status
+      )
+      values (
+        order_record->>'id',
+        (item_record.ordinality - 1)::integer,
+        (select product.id from public.encanto_products as product
+          where product.name = item_record.value->>'name' limit 1),
+        item_record.value->>'name',
+        (item_record.value->>'quantity')::numeric,
+        nullif(item_record.value->>'price', '')::numeric,
+        coalesce(item_record.value->>'station', ''),
+        coalesce(item_record.value->>'status', '')
+      );
+    end loop;
+  end loop;
+
+  insert into public.encanto_reservations (
+    id, position, client_id, name, contact, reservation_date, reservation_time,
+    people, status, notes
+  )
+  select reservation.value->>'id', reservation.position::integer,
+    nullif(reservation.value->>'clientId', ''), reservation.value->>'name',
+    reservation.value->>'contact', (reservation.value->>'date')::date,
+    reservation.value->>'time', (reservation.value->>'people')::integer,
+    reservation.value->>'status', coalesce(reservation.value->>'notes', '')
+  from jsonb_array_elements(p_state->'reservations')
+    with ordinality as reservation(value, position);
+
+  insert into public.encanto_purchase_needs (
+    id, position, item, quantity, unit, source, detail, status,
+    supplier_id, menu_item_name, order_id
+  )
+  select need.value->>'id', need.position::integer, need.value->>'item',
+    (need.value->>'quantity')::numeric, need.value->>'unit',
+    need.value->>'source', coalesce(need.value->>'detail', ''),
+    need.value->>'status', nullif(need.value->>'supplierId', ''),
+    need.value->>'menuItemName', nullif(need.value->>'orderId', '')
+  from jsonb_array_elements(p_state->'purchaseNeeds')
+    with ordinality as need(value, position);
+
+  for week_record in
+    select key, value from jsonb_each(p_state->'weeklyMenus')
+  loop
+    for day_record in
+      select key, value from jsonb_each(week_record.value)
+    loop
+      insert into public.encanto_weekly_menu_days (
+        week_start, service_date, first1, first2, first3,
+        second1, second2, second3, dessert1, dessert2, dessert3
+      )
+      values (
+        week_record.key::date, day_record.key::date,
+        coalesce(day_record.value->>'first1', ''),
+        coalesce(day_record.value->>'first2', ''),
+        coalesce(day_record.value->>'first3', ''),
+        coalesce(day_record.value->>'second1', ''),
+        coalesce(day_record.value->>'second2', ''),
+        coalesce(day_record.value->>'second3', ''),
+        coalesce(day_record.value->>'dessert1', ''),
+        coalesce(day_record.value->>'dessert2', ''),
+        coalesce(day_record.value->>'dessert3', '')
+      );
+    end loop;
+  end loop;
+
+  insert into public.encanto_unavailable_menu_items (name)
+  select item.value from jsonb_array_elements_text(p_state->'unavailableMenuItems')
+    as item(value);
+
+  insert into public.encanto_demo_settings (
+    id, next_need_id, next_menu_id, next_client_id, link_app_url, checkout_client_name
+  )
+  values (
+    'shared', (p_state->>'nextNeedId')::integer,
+    (p_state->>'nextMenuId')::integer, (p_state->>'nextClientId')::integer,
+    coalesce(p_state->>'linkAppUrl', ''),
+    coalesce(p_state->>'checkoutClientName', '')
+  );
+end;
+$$;
+
+create or replace function public.encanto_demo_load_state()
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  state jsonb;
+begin
+  if not exists (
+    select 1 from public.encanto_demo_settings where id = 'shared'
+  ) then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'version', 1,
+    'menuCategories', coalesce((
+      select jsonb_agg(category.name order by category.position)
+      from public.encanto_menu_categories as category
+    ), '[]'::jsonb),
+    'menuCategoryNotices', coalesce((
+      select jsonb_object_agg(category.name, category.notice)
+      from public.encanto_menu_categories as category
+      where category.notice is not null
+    ), '{}'::jsonb),
+    'menuCatalog', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', product.id, 'icon', product.icon, 'name', product.name,
+        'description', product.description, 'price', product.price,
+        'category', product.category, 'active', product.active
+      ) order by product.position)
+      from public.encanto_products as product
+    ), '[]'::jsonb),
+    'orders', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', order_record.id, 'where', order_record.location,
+        'type', order_record.service_type, 'time', order_record.time_label,
+        'date', order_record.service_date, 'clientId', order_record.client_id,
+        'clientName', order_record.client_name, 'status', order_record.status,
+        'source', order_record.source,
+        'items', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'name', item.name, 'quantity', item.quantity,
+            'price', item.unit_price, 'station', item.station, 'status', item.status
+          ) order by item.position)
+          from public.encanto_order_items as item
+          where item.order_id = order_record.id
+        ), '[]'::jsonb)
+      ) order by order_record.position)
+      from public.encanto_orders as order_record
+    ), '[]'::jsonb),
+    'tables', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', restaurant_table.id, 'state', restaurant_table.state,
+        'people', restaurant_table.people
+      ) order by restaurant_table.position)
+      from public.encanto_tables as restaurant_table
+    ), '[]'::jsonb),
+    'reservations', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', reservation.id, 'clientId', reservation.client_id,
+        'name', reservation.name, 'contact', reservation.contact,
+        'date', reservation.reservation_date, 'time', reservation.reservation_time,
+        'people', reservation.people, 'status', reservation.status,
+        'notes', reservation.notes
+      ) order by reservation.position)
+      from public.encanto_reservations as reservation
+    ), '[]'::jsonb),
+    'clients', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', client.id, 'name', client.name, 'phone', client.phone,
+        'email', client.email, 'birthDate', client.birth_date,
+        'observations', client.observations
+      ) order by client.position)
+      from public.encanto_clients as client
+    ), '[]'::jsonb),
+    'suppliers', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', supplier.id, 'name', supplier.name, 'category', supplier.category,
+        'contact', supplier.contact, 'phone', supplier.phone,
+        'email', supplier.email, 'status', supplier.status,
+        'lastOrder', supplier.last_order
+      ) order by supplier.position)
+      from public.encanto_suppliers as supplier
+    ), '[]'::jsonb),
+    'purchaseNeeds', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', need.id, 'item', need.item, 'quantity', need.quantity,
+        'unit', need.unit, 'source', need.source, 'detail', need.detail,
+        'status', need.status, 'supplierId', need.supplier_id,
+        'menuItemName', need.menu_item_name, 'orderId', need.order_id
+      ) order by need.position)
+      from public.encanto_purchase_needs as need
+    ), '[]'::jsonb),
+    'weeklyMenus', coalesce((
+      select jsonb_object_agg(menu.week_start, menu.days)
+      from (
+        select day.week_start::text as week_start,
+          jsonb_object_agg(day.service_date::text, jsonb_build_object(
+            'first1', day.first1, 'first2', day.first2, 'first3', day.first3,
+            'second1', day.second1, 'second2', day.second2, 'second3', day.second3,
+            'dessert1', day.dessert1, 'dessert2', day.dessert2, 'dessert3', day.dessert3
+          ) order by day.service_date) as days
+        from public.encanto_weekly_menu_days as day
+        group by day.week_start
+      ) as menu
+    ), '{}'::jsonb),
+    'unavailableMenuItems', coalesce((
+      select jsonb_agg(item.name order by item.name)
+      from public.encanto_unavailable_menu_items as item
+    ), '[]'::jsonb),
+    'nextNeedId', settings.next_need_id,
+    'nextMenuId', settings.next_menu_id,
+    'nextClientId', settings.next_client_id,
+    'linkAppUrl', settings.link_app_url,
+    'checkoutClientName', settings.checkout_client_name
+  )
+  into state
+  from public.encanto_demo_settings as settings
+  where settings.id = 'shared';
+
+  return state;
+end;
+$$;
+
+revoke all on function public.encanto_demo_save_state(jsonb) from public;
+revoke all on function public.encanto_demo_load_state() from public;
+grant execute on function public.encanto_demo_save_state(jsonb) to anon;
+grant execute on function public.encanto_demo_load_state() to anon;
+
+do $$
+declare
+  legacy_state jsonb;
+begin
+  if to_regclass('public.encanto_demo_state') is not null then
+    execute 'select data from public.encanto_demo_state where id = $1'
+      into legacy_state using 'encanto-demo';
+
+    if legacy_state is not null
+      and legacy_state <> '{}'::jsonb
+      and legacy_state->>'version' is distinct from '1' then
+      raise exception 'Cannot migrate the existing Encanto state: unsupported version';
+    end if;
+
+    if legacy_state->>'version' = '1'
+      and not exists (
+        select 1 from public.encanto_demo_settings where id = 'shared'
+      ) then
+      perform public.encanto_demo_save_state(legacy_state);
+    end if;
+
+    execute 'drop table public.encanto_demo_state';
+  end if;
+end;
+$$;
