@@ -31,8 +31,13 @@ Desde Barra se pueden añadir bebidas de carta o bebidas manuales, indicando el 
 
 Al añadir una comanda desde Mesa, su estado pasa a Ocupada y los contadores de mesas libres/ocupadas se recalculan.
 
+## Supabase para la demo
+El archivo `supabase/setup.sql` crea una fila JSONB compartida para guardar el estado completo de la demo. La aplicación carga esa fila al iniciar y guarda los cambios automáticamente. Para configurar otra copia, duplica `supabase/config.example.js` como `supabase/config.local.js` y completa la URL y la clave pública `publishable`/`anon`. El archivo local está excluido de Git.
+
+Las políticas del SQL permiten que cualquier visitante anónimo con la clave pública lea y modifique el estado completo; no hay autenticación ni sincronización en tiempo real. Es solo para probar con datos ficticios y un usuario a la vez. No guardes clientes reales, contraseñas ni información operativa; los cambios se comparten al recargar, pero dos sesiones simultáneas pueden sobrescribirse entre sí.
+
 ## Alcance y límites
-Esta entrega es un prototipo frontend. Los datos son ficticios. No incluye backend, autenticación segura, base de datos, sincronización entre dispositivos, TPV, cobros reales, impresión de comandas ni reservas/pedidos reales. No debe utilizarse para operar el restaurante.
+Esta entrega es un prototipo frontend conectado a una base Supabase de demostración. Los datos son ficticios y las políticas de acceso no son seguras para producción. No incluye autenticación segura, TPV, cobros reales, impresión de comandas ni reservas/pedidos reales. No debe utilizarse para operar el restaurante.
 
 ## Estructura
 - `index.html`: aplicación de demostración autocontenida.

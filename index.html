@@ -37,9 +37,9 @@ footer{padding:25px 0 8px;color:#98a49d;font-size:11px;text-align:center}
 <p style="color:#718078;margin:0 0 25px">Selecciona tu perfil para abrir su panel de trabajo.</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:13px;text-align:left">
 <button onclick="chooseProfile('cliente')" style="background:#fff;color:#17231f;border:1px solid #dfe8e1;border-radius:18px;padding:22px 16px;text-align:left;box-shadow:0 8px 26px rgba(20,45,32,.06);min-height:145px"><span style="font-size:30px">🍽️</span><strong style="display:block;font-size:17px;margin:9px 0 4px">Cliente</strong><small style="font-weight:400;color:#718078">Carta, reservas y pedidos</small></button><button onclick="chooseProfile('mesa')" style="background:#fff;color:#17231f;border:1px solid #dfe8e1;border-radius:18px;padding:22px 16px;text-align:left;box-shadow:0 8px 26px rgba(20,45,32,.06);min-height:145px"><span style="font-size:30px">🪑</span><strong style="display:block;font-size:17px;margin:9px 0 4px">Mesa</strong><small style="font-weight:400;color:#718078">Sala, ocupación y comandas</small></button><button onclick="chooseProfile('barra')" style="background:#fff;color:#17231f;border:1px solid #dfe8e1;border-radius:18px;padding:22px 16px;text-align:left;box-shadow:0 8px 26px rgba(20,45,32,.06);min-height:145px"><span style="font-size:30px">🥤</span><strong style="display:block;font-size:17px;margin:9px 0 4px">Barra</strong><small style="font-weight:400;color:#718078">Bebidas y servicio</small></button><button onclick="chooseProfile('cocina')" style="background:#fff;color:#17231f;border:1px solid #dfe8e1;border-radius:18px;padding:22px 16px;text-align:left;box-shadow:0 8px 26px rgba(20,45,32,.06);min-height:145px"><span style="font-size:30px">👩‍🍳</span><strong style="display:block;font-size:17px;margin:9px 0 4px">Cocina</strong><small style="font-weight:400;color:#718078">Preparación de platos</small></button><button onclick="chooseProfile('admin')" style="background:#fff;color:#17231f;border:1px solid #dfe8e1;border-radius:18px;padding:22px 16px;text-align:left;box-shadow:0 8px 26px rgba(20,45,32,.06);min-height:145px"><span style="font-size:30px">📊</span><strong style="display:block;font-size:17px;margin:9px 0 4px">Administración</strong><small style="font-weight:400;color:#718078">Control y configuración</small></button>
-</div><p style="font-size:11px;color:#718078;margin-top:22px">Prototipo de demostración · Los datos y operaciones son ficticios</p>
+</div><p style="font-size:11px;color:#718078;margin-top:22px">Prototipo de demostración · Los datos y operaciones son ficticios</p><p id="dataLoadStatus" role="status" style="font-size:11px;color:#718078;margin-top:8px">Conectando con Supabase…</p>
 </div></section>
-<header class="top"><div class="brand"><div class="mark">E</div><div>ENCANTO<small>GESTIÓN INTEGRAL · DEMO</small></div></div><div class="topright"><span><i class="dot"></i><span class="hide">Sistema de demostración</span> Activo</span><button class="small secondary" id="switchProfile" onclick="showProfileGate()">Cambiar perfil</button><strong id="activeProfile">Sin perfil</strong></div></header>
+<header class="top"><div class="brand"><div class="mark">E</div><div>ENCANTO<small>GESTIÓN INTEGRAL · DEMO</small></div></div><div class="topright"><span id="connectionStatus" role="status"><i class="dot"></i> Conectando con Supabase…</span><button class="small secondary" id="switchProfile" onclick="showProfileGate()">Cambiar perfil</button><strong id="activeProfile">Sin perfil</strong></div></header>
 <div class="shell">
 <aside>
 <div class="navlabel">ENTORNO INTERNO</div>
@@ -54,6 +54,8 @@ footer{padding:25px 0 8px;color:#98a49d;font-size:11px;text-align:center}
 </aside>
 <main id="app"></main></div>
 <div class="modalback" id="modal"><div class="modal" id="modalbody"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase/config.local.js"></script>
 <script>
 function dateISO(offset=0){let d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());d.setDate(d.getDate()+offset);return d.toISOString().slice(0,10)}
 function localDateISO(date){let d=new Date(date);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
@@ -136,6 +138,7 @@ let nextMenuId=41;
 const weeklyMenus={};
 const unavailableMenuItems=new Set();
 let page="inicio", selectedTable="04", cart=[], clientTab="carta", clientMenuWeek=weekStartISO(dateISO(0)), lastCreatedOrder="", checkoutClientName="", adminSection="resumen", reservationDate=dateISO(0), reservationStatusFilter="Todas", kitchenSection="produccion", selectedMenuWeek=weekStartISO(dateISO(0));
+let supabaseClient=null,supabaseReady=false,demoDataReady=false,demoSaveTimer=null,demoSaveRunning=false,demoSaveAgain=false;
 const $=s=>document.querySelector(s);
 function todayISO(){let d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 function stat(label,value,note){return `<div class="card"><div class="statlabel">${label}</div><div class="statvalue">${value}</div><div class="statnote">${note}</div></div>`}
@@ -153,6 +156,40 @@ function orderTable(filter=""){return `<div class="card"><div class="row"><h2>Pe
 function tableOrderSummary(tableId){let tableOrders=orders.filter(order=>order.where===`Mesa ${tableId}`);return tableOrders.length?tableOrders.map(order=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>${escapeHTML(order.id)} · ${escapeHTML(order.status)}</strong>${order.items.map(item=>`<div class="tiny">${escapeHTML(formatOrderLine(item))}</div>`).join("")}<div class="tiny"><strong>Total: ${escapeHTML(formatOrderTotal(order))}</strong></div></div>`).join(""):'<p class="tiny muted">No hay pedidos asociados a esta mesa.</p>'}
 function activeTableOrder(tableId){return orders.find(order=>order.where===`Mesa ${tableId}`&&order.type==="Sala"&&order.items.some(item=>!["Entregado","Rechazado"].includes(item.status)))}
 function markTableOccupied(tableId){let table=tables.find(entry=>entry.id===tableId);if(table)table.state="Ocupada"}
+function setConnectionStatus(message,connected=false){let status=$("#connectionStatus");if(status)status.innerHTML=`<i class="dot" style="background:${connected?"#3aa36e":"#a76513"}"></i>${escapeHTML(message)}`;let gateStatus=$("#dataLoadStatus");if(gateStatus)gateStatus.textContent=message}
+function demoStateSnapshot(){return{version:1,menuCategories,menuCategoryNotices,menuCatalog,orders,tables,reservations,clients,suppliers,purchaseNeeds,weeklyMenus,unavailableMenuItems:[...unavailableMenuItems],nextNeedId,nextMenuId,nextClientId,linkAppUrl,checkoutClientName}}
+function applyDemoState(state){
+ let arrays={menuCategories,menuCatalog,orders,tables,reservations,clients,suppliers,purchaseNeeds};
+ if(!state||state.version!==1)throw new Error("La versión del estado de Supabase no es compatible.");
+ for(let [key,target] of Object.entries(arrays)){if(!Array.isArray(state[key]))throw new Error(`Falta la lista ${key} en Supabase.`);target.splice(0,target.length,...state[key])}
+ if(!state.weeklyMenus||typeof state.weeklyMenus!=="object"||Array.isArray(state.weeklyMenus)||!Array.isArray(state.unavailableMenuItems))throw new Error("El estado de menús guardado en Supabase no es válido.");
+ for(let key of Object.keys(weeklyMenus))delete weeklyMenus[key];Object.assign(weeklyMenus,state.weeklyMenus);
+ for(let key of Object.keys(menuCategoryNotices))delete menuCategoryNotices[key];Object.assign(menuCategoryNotices,state.menuCategoryNotices||{});
+ unavailableMenuItems.clear();state.unavailableMenuItems.forEach(item=>unavailableMenuItems.add(item));
+ if(!Number.isInteger(state.nextNeedId)||!Number.isInteger(state.nextMenuId)||!Number.isInteger(state.nextClientId))throw new Error("Los contadores del estado de Supabase no son válidos.");
+ nextNeedId=state.nextNeedId;nextMenuId=state.nextMenuId;nextClientId=state.nextClientId;
+ linkAppUrl=typeof state.linkAppUrl==="string"?state.linkAppUrl:"";checkoutClientName=typeof state.checkoutClientName==="string"?state.checkoutClientName:"";
+}
+async function writeDemoState(){let{error}=await supabaseClient.from("encanto_demo_state").upsert({id:"encanto-demo",data:demoStateSnapshot()});if(error)throw error}
+function scheduleDemoSave(){if(!supabaseReady)return;clearTimeout(demoSaveTimer);demoSaveTimer=setTimeout(()=>persistDemoState(),450)}
+async function persistDemoState(){
+ if(!supabaseReady)return;if(demoSaveRunning){demoSaveAgain=true;return}demoSaveRunning=true;
+ try{await writeDemoState();setConnectionStatus("Supabase sincronizado",true)}
+ catch(error){console.error("No se pudo guardar el estado en Supabase:",error);setConnectionStatus("Error al guardar en Supabase");toast("No se pudieron guardar los cambios en Supabase. Revisa la conexión.")}
+ finally{demoSaveRunning=false;if(demoSaveAgain){demoSaveAgain=false;scheduleDemoSave()}}
+}
+async function initializeDemoData(){
+ let config=window.ENCANTO_SUPABASE_CONFIG;
+ if(!config?.url||!config?.publishableKey||!window.supabase?.createClient){demoDataReady=true;setConnectionStatus("Modo local: falta configurar Supabase");render();return}
+ setConnectionStatus("Conectando con Supabase…");
+ try{
+  supabaseClient=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:false}});
+  let{data,error}=await supabaseClient.from("encanto_demo_state").select("data").eq("id","encanto-demo").maybeSingle();
+  if(error)throw error;
+  if(!data||!data.data||Object.keys(data.data).length===0)await writeDemoState();else applyDemoState(data.data);
+  supabaseReady=true;demoDataReady=true;setConnectionStatus("Supabase conectado",true);render()
+ }catch(error){console.error("No se pudo iniciar Supabase:",error);demoDataReady=true;setConnectionStatus("Sin conexión a Supabase");render();toast("Supabase no está disponible. Se muestran datos locales y los cambios no se guardarán.")}
+}
 function render(){
 document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
 let a=$("#app");
@@ -164,6 +201,7 @@ if(page==="barra") renderBar(a);
 if(page==="cocina") renderKitchen(a);
 if(page==="admin") renderAdmin(a);
 if(page==="cliente"){if(clientTab==="menu")renderClientWeeklyMenu(a);else{renderClient(a);a.querySelector(".tabs").insertAdjacentHTML("beforeend",`<button class="tab" onclick="clientTab='menu';render()">Menú semanal</button>`)}}
+scheduleDemoSave();
 }
 function escapeHTML(value){return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]))}
 function adminTabs(){return `<div class="tabs"><button class="tab ${adminSection==="resumen"?"active":""}" onclick="setAdminSection('resumen')">Resumen</button><button class="tab ${adminSection==="carta"?"active":""}" onclick="setAdminSection('carta')">Carta</button><button class="tab ${adminSection==="reservas"?"active":""}" onclick="setAdminSection('reservas')">Agenda de reservas</button><button class="tab ${adminSection==="clientes"?"active":""}" onclick="setAdminSection('clientes')">Clientes y enlaces</button><button class="tab ${adminSection==="proveedores"?"active":""}" onclick="setAdminSection('proveedores')">Proveedores</button></div>`}
@@ -232,7 +270,7 @@ function clientDirectoryRow(client){let historyCount=orders.filter(order=>order.
 function viewClientHistory(id){let client=clients.find(entry=>entry.id===id);if(!client)return;let history=orders.filter(order=>order.clientId===id);showModal(`<h2>Historial de pedidos · ${escapeHTML(client.name)}</h2><p class="tiny muted">${history.length} pedidos asociados a este cliente.</p>${history.length?history.map(order=>`<div class="ticket"><div class="row"><strong>${escapeHTML(order.id)} · ${escapeHTML(order.where)}</strong>${pill(escapeHTML(order.status))}</div><p class="tiny muted">${escapeHTML(order.date||"Fecha no registrada")} · ${escapeHTML(order.time||"")}</p><ul>${order.items.map(item=>`<li>${escapeHTML(formatOrderLine(item))}</li>`).join("")}</ul><strong>Total: ${escapeHTML(formatOrderTotal(order))}</strong></div>`).join(""):'<p class="notice">Todavía no hay pedidos vinculados a este cliente.</p>'}<div class="actions"><button type="button" class="secondary" onclick="closeModal()">Cerrar</button></div>`)}
 function renderAdminClients(a){
  let rows=clients.map(clientDirectoryRow).join("");
- a.innerHTML=head("ADMINISTRACIÓN","Clientes y enlaces","Busca un cliente existente o regístralo para compartir el acceso a la aplicación.")+adminTabs()+`<div class="grid stats"><div class="card"><div class="statlabel">Clientes registrados</div><div class="statvalue" id="clientCount">${clients.length}</div><div class="statnote">Disponibles en esta sesión</div></div>${stat("Reservas de referencia",reservations.length,"Nombres disponibles para búsqueda")}${stat("Canales","2","WhatsApp y correo")}${stat("Web original","Intacta","El enlace se comparte desde aquí")}</div><div class="grid layout2"><div class="card"><h2>Compartir enlace de la aplicación</h2><p class="tiny muted">Escribe el nombre completo. Si ya existe, cargaremos sus datos de contacto.</p><form id="clientLinkForm" onsubmit="saveLinkClient(event)"><label for="clientLinkName">Nombre completo</label><input id="clientLinkName" autocomplete="off" oninput="lookupLinkClient()" required><input id="clientLinkId" type="hidden"><div id="clientLookup" class="tiny" aria-live="polite"></div><div class="grid layout2"><div><label for="clientLinkPhone">Teléfono</label><input id="clientLinkPhone" type="tel" autocomplete="tel"></div><div><label for="clientLinkEmail">Correo electrónico</label><input id="clientLinkEmail" type="email" autocomplete="email"></div></div><label for="clientLinkBirthDate">Fecha de nacimiento</label><input id="clientLinkBirthDate" type="date" max="${todayISO()}"><label for="clientLinkObservations">Observaciones</label><textarea id="clientLinkObservations" rows="3" placeholder="Preferencias o notas relevantes"></textarea><label for="clientAppUrl">Enlace público de la aplicación</label><input id="clientAppUrl" type="url" value="${escapeHTML(linkAppUrl)}" placeholder="https://..." oninput="linkAppUrl=this.value"><p class="tiny muted">Debe ser una dirección pública; localhost solo funciona en este equipo.</p><div class="actions"><button type="submit">Guardar cliente</button><button type="button" class="secondary" onclick="shareAppLink('whatsapp')">Abrir WhatsApp</button><button type="button" class="secondary" onclick="shareAppLink('email')">Preparar correo</button></div><p id="clientLinkFeedback" class="tiny muted" role="status">Los botones abren un borrador para revisar y enviar. No se envían mensajes automáticamente.</p></form></div><div class="card"><h2>Directorio de clientes</h2><p class="tiny muted">Los clientes de ejemplo proceden de las reservas de la demo. Los nuevos registros solo duran hasta recargar la página.</p><div style="overflow:auto"><table class="table"><thead><tr><th>Cliente</th><th>Teléfono</th><th>Correo</th><th>Nacimiento</th><th>Observaciones</th><th>Historial</th></tr></thead><tbody id="clientDirectory">${rows||'<tr><td colspan="6" class="muted">No hay clientes registrados.</td></tr>'}</tbody></table></div></div></div>`;
+ a.innerHTML=head("ADMINISTRACIÓN","Clientes y enlaces","Busca un cliente existente o regístralo para compartir el acceso a la aplicación.")+adminTabs()+`<div class="grid stats"><div class="card"><div class="statlabel">Clientes registrados</div><div class="statvalue" id="clientCount">${clients.length}</div><div class="statnote">Disponibles en esta sesión</div></div>${stat("Reservas de referencia",reservations.length,"Nombres disponibles para búsqueda")}${stat("Canales","2","WhatsApp y correo")}${stat("Web original","Intacta","El enlace se comparte desde aquí")}</div><div class="grid layout2"><div class="card"><h2>Compartir enlace de la aplicación</h2><p class="tiny muted">Escribe el nombre completo. Si ya existe, cargaremos sus datos de contacto.</p><form id="clientLinkForm" onsubmit="saveLinkClient(event)"><label for="clientLinkName">Nombre completo</label><input id="clientLinkName" autocomplete="off" oninput="lookupLinkClient()" required><input id="clientLinkId" type="hidden"><div id="clientLookup" class="tiny" aria-live="polite"></div><div class="grid layout2"><div><label for="clientLinkPhone">Teléfono</label><input id="clientLinkPhone" type="tel" autocomplete="tel"></div><div><label for="clientLinkEmail">Correo electrónico</label><input id="clientLinkEmail" type="email" autocomplete="email"></div></div><label for="clientLinkBirthDate">Fecha de nacimiento</label><input id="clientLinkBirthDate" type="date" max="${todayISO()}"><label for="clientLinkObservations">Observaciones</label><textarea id="clientLinkObservations" rows="3" placeholder="Preferencias o notas relevantes"></textarea><label for="clientAppUrl">Enlace público de la aplicación</label><input id="clientAppUrl" type="url" value="${escapeHTML(linkAppUrl)}" placeholder="https://..." oninput="linkAppUrl=this.value;scheduleDemoSave()"><p class="tiny muted">Debe ser una dirección pública; localhost solo funciona en este equipo.</p><div class="actions"><button type="submit">Guardar cliente</button><button type="button" class="secondary" onclick="shareAppLink('whatsapp')">Abrir WhatsApp</button><button type="button" class="secondary" onclick="shareAppLink('email')">Preparar correo</button></div><p id="clientLinkFeedback" class="tiny muted" role="status">Los botones abren un borrador para revisar y enviar. No se envían mensajes automáticamente.</p></form></div><div class="card"><h2>Directorio de clientes</h2><p class="tiny muted">Los clientes de ejemplo proceden de las reservas de la demo. Los nuevos registros solo duran hasta recargar la página.</p><div style="overflow:auto"><table class="table"><thead><tr><th>Cliente</th><th>Teléfono</th><th>Correo</th><th>Nacimiento</th><th>Observaciones</th><th>Historial</th></tr></thead><tbody id="clientDirectory">${rows||'<tr><td colspan="6" class="muted">No hay clientes registrados.</td></tr>'}</tbody></table></div></div></div>`;
 }
 function normalizeClientName(name){return String(name).normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function lookupLinkClient(){
@@ -260,6 +298,7 @@ function saveClientLinkDetails(){
  $("#clientLinkId").value=client.id;$("#clientLinkName").value=client.name;$("#clientLookup").innerHTML=`<span class="pill green">Cliente guardado · ${escapeHTML(client.id)}</span>`;
  let count=$("#clientCount");if(count)count.textContent=String(clients.length);
  let directory=$("#clientDirectory");if(directory)directory.innerHTML=clients.map(clientDirectoryRow).join("")||'<tr><td colspan="6" class="muted">No hay clientes registrados.</td></tr>';
+ scheduleDemoSave();
  return client
 }
 function saveLinkClient(event){event.preventDefault();let client=saveClientLinkDetails();if(!client)return;$("#clientLinkFeedback").textContent=`${client.name} está guardado para esta sesión.`;toast("Cliente guardado en la demo")}
@@ -340,6 +379,7 @@ let currentProfile = null;
 const profilePages = {cliente:["cliente"],mesa:["mesa"],barra:["barra"],cocina:["cocina"],admin:["inicio","mesa","barra","cocina","admin","cliente"]};
 const profileNames = {cliente:"● Cliente",mesa:"● Mesa",barra:"● Barra",cocina:"● Cocina",admin:"● Administración"};
 function chooseProfile(role){
+ if(!demoDataReady){toast("Espera a que termine la conexión de datos");return}
  currentProfile=role;
  document.getElementById("profileGate").style.display="none";
  document.getElementById("activeProfile").textContent=profileNames[role];
@@ -349,5 +389,5 @@ function chooseProfile(role){
 function showProfileGate(){document.getElementById("profileGate").style.display="flex"}
 function go(p){page=p;render()}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
-render();
+initializeDemoData();
 </script></body></html>
