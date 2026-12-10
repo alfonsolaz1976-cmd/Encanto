@@ -1673,3 +1673,47 @@ main {
   color: #1b6e3c;
   font-size: 0.9rem;
 }
+
+/* ---- Menu del dia en el pedido ---- */
+.order-daily[hidden] {
+  display: none;
+}
+
+.order-daily {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.order-daily-note {
+  margin: 0;
+  color: #4a4a4a;
+}
+
+.order-daily-menus {
+  display: flex;
+  max-height: 18rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+.order-daily-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d6d6d6;
+  border-radius: 0.75rem;
+}
+
+.order-daily-menu > strong {
+  color: var(--color-accent);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.order-menu[hidden] {
+  display: none;
+}

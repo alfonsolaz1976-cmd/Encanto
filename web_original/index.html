@@ -278,7 +278,26 @@
 
         <fieldset class="order-fieldset">
           <legend data-i18n="order.dishes">Platos</legend>
+          <div class="order-modes" role="radiogroup" aria-labelledby="order-kind-label">
+            <span class="visually-hidden" id="order-kind-label" data-i18n="order.kind">Qué quieres pedir</span>
+            <label class="order-mode"><input type="radio" name="kind" value="carta" checked> <span data-i18n="order.kindCarta">Carta</span></label>
+            <label class="order-mode"><input type="radio" name="kind" value="menu" id="order-kind-menu"> <span data-i18n="order.kindMenu">Menú del día</span></label>
+          </div>
           <div class="order-menu" id="order-menu"></div>
+          <div class="order-daily" id="order-daily" hidden>
+            <p class="order-daily-note" id="order-daily-note"></p>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="order-daily-date" data-i18n="order.menuDate">Día del menú</label>
+                <select id="order-daily-date" name="menuDate"></select>
+              </div>
+              <div class="form-field">
+                <label for="order-daily-count" data-i18n="order.menuCount">Número de menús</label>
+                <input id="order-daily-count" name="menuCount" type="number" min="1" max="20" step="1" inputmode="numeric" value="1">
+              </div>
+            </div>
+            <div class="order-daily-menus" id="order-daily-menus"></div>
+          </div>
         </fieldset>
 
         <fieldset class="order-fieldset">

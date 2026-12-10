@@ -431,6 +431,8 @@ revoke all on public.encanto_web_order_info from anon, authenticated;
 -- La firma cambia (sin notas, con modo de entrega y direccion): se borra la anterior para que
 -- no queden dos funciones con el mismo nombre.
 drop function if exists public.encanto_public_place_order(text, text, text, text, text, jsonb);
+-- Firma anterior (sin menu del dia): al anadir parametros PostgreSQL crearia otra funcion.
+drop function if exists public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text);
 
 create or replace function public.encanto_public_place_order(
   p_name text,
@@ -442,7 +444,11 @@ create or replace function public.encanto_public_place_order(
   p_street text default '',
   p_extra text default '',
   p_postal_code text default '',
-  p_city text default ''
+  p_city text default '',
+  -- Menu del dia: si viene la fecha, el pedido es de menus (p_items se ignora) y p_menus es
+  -- una lista [{first, second, dessert}], un elemento por menu. Precio fijo de v_menu_price.
+  p_menu_date date default null,
+  p_menus jsonb default '[]'::jsonb
 )
 returns table (order_id text, total numeric, has_unpriced boolean, client_id text, first_name text, known boolean)
 language plpgsql
@@ -470,6 +476,14 @@ declare
   v_client text;
   v_first text;
   v_recent integer;
+  v_menu_price constant numeric := 14.50;
+  v_today date := (now() at time zone 'Europe/Madrid')::date;
+  v_day record;
+  v_menu jsonb;
+  v_course text;
+  v_pick text;
+  v_opts text[];
+  v_desc text;
 begin
   if char_length(v_name) not between 1 and 120 then
     raise exception 'Nombre no válido';
@@ -490,7 +504,24 @@ begin
     end if;
     v_address := v_street || case when v_extra <> '' then ', ' || v_extra else '' end || ', ' || v_postal || ' ' || v_city;
   end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
+  if p_menu_date is not null then
+    if p_menu_date < v_today or p_menu_date > v_today + 14 then
+      raise exception 'Fecha de menú no válida';
+    end if;
+    select d.first1, d.first2, d.first3, d.second1, d.second2, d.second3,
+           d.dessert1, d.dessert2, d.dessert3
+    into v_day
+    from public.encanto_weekly_menu_days as d
+    where d.service_date = p_menu_date
+    order by d.week_start desc
+    limit 1;
+    if not found then
+      raise exception 'Menú no disponible';
+    end if;
+    if jsonb_typeof(p_menus) <> 'array' or jsonb_array_length(p_menus) not between 1 and 20 then
+      raise exception 'El pedido debe tener entre 1 y 20 menús';
+    end if;
+  elsif jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
     raise exception 'El pedido debe tener entre 1 y 30 líneas';
   end if;
 
@@ -520,7 +551,8 @@ begin
   insert into public.encanto_orders (id, position, location, service_type, time_label, service_date,
                                      client_id, client_name, status, source)
   values (v_id, v_position, case when p_delivery then 'Domicilio' else 'Recogida' end,
-          case when p_delivery then 'A domicilio' else 'Para llevar' end, p_pickup_time, current_date,
+          case when p_delivery then 'A domicilio' else 'Para llevar' end, p_pickup_time,
+          coalesce(p_menu_date, current_date),
           v_client, v_name, 'Pendiente', 'Web');
 
   insert into public.encanto_web_order_info (order_id, phone, email, notes, delivery_address,
@@ -529,7 +561,44 @@ begin
           case when p_delivery then v_street else '' end, case when p_delivery then v_extra else '' end,
           case when p_delivery then v_postal else '' end, case when p_delivery then v_city else '' end);
 
-  for v_item in select value from jsonb_array_elements(p_items) loop
+  if p_menu_date is not null then
+    -- Menu del dia: cada menu es una linea de cantidad 1 al precio fijo. Los platos elegidos
+    -- tienen que ser del menu de esa fecha y no estar marcados como no disponibles.
+    for v_menu in select value from jsonb_array_elements(p_menus) loop
+      v_desc := '';
+      foreach v_course in array array['first', 'second', 'dessert'] loop
+        select coalesce(array_agg(o.name), '{}'::text[]) into v_opts
+        from unnest(case v_course
+                      when 'first' then array[v_day.first1, v_day.first2, v_day.first3]
+                      when 'second' then array[v_day.second1, v_day.second2, v_day.second3]
+                      else array[v_day.dessert1, v_day.dessert2, v_day.dessert3]
+                    end) as o(name)
+        where o.name <> ''
+          and not exists (select 1 from public.encanto_unavailable_menu_items as u where u.name = o.name);
+        v_pick := btrim(coalesce(v_menu->>v_course, ''));
+        if cardinality(v_opts) = 0 then
+          -- Ese plato no se ofrece ese dia: no se elige nada.
+          if v_pick <> '' then
+            raise exception 'Menú no disponible';
+          end if;
+          continue;
+        end if;
+        if not (v_pick = any (v_opts)) then
+          raise exception 'Plato no disponible: %', v_pick;
+        end if;
+        v_desc := v_desc || case when v_desc = '' then '' else ' / ' end || v_pick;
+      end loop;
+      if v_desc = '' then
+        raise exception 'Menú no disponible';
+      end if;
+      insert into public.encanto_order_items (order_id, position, product_id, name, quantity, unit_price, station, status)
+      values (v_id, v_lines, null, 'Menú del día · ' || v_desc, 1, v_menu_price, 'Cocina', 'Pendiente');
+      v_total := v_total + v_menu_price;
+      v_lines := v_lines + 1;
+    end loop;
+  end if;
+
+  for v_item in select value from jsonb_array_elements(case when p_menu_date is null then p_items else '[]'::jsonb end) loop
     v_qty := (v_item->>'quantity')::numeric;
     if v_qty is null or v_qty <> trunc(v_qty) or v_qty not between 1 and 20 then
       raise exception 'Cantidad no válida';
@@ -565,8 +634,8 @@ begin
 end;
 $$;
 
-revoke all on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text) from public;
-grant execute on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text) to anon;
+revoke all on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text, date, jsonb) from public;
+grant execute on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text, date, jsonb) to anon;
 
 -- ---------------------------------------------------------------------------------------
 -- Datos de la ficha para rellenar el formulario de pedido.

@@ -71,6 +71,7 @@ function applyLanguage(language, persist = true) {
   renderGreeting();
   if (typeof orderDialog !== "undefined" && orderDialog?.open) {
     buildOrderMenu();
+    applyOrderKind();
     buildPickupTimes();
     applyOrderMode();
     renderOrderSummary();
@@ -331,6 +332,11 @@ const orderSummary = document.querySelector("#order-summary");
 const orderError = document.querySelector("#order-error");
 const orderSubmit = document.querySelector("#order-submit");
 const orderQuantities = new Map();
+// Menu del dia: precio fijo (el servidor aplica el mismo y es el que manda), dias con menu
+// publicado y la eleccion de cada menu del pedido.
+const DAILY_MENU_PRICE = 14.5;
+let dailyMenuDays = null; // null = sin cargar; [] = no hay menu publicado
+let dailyMenuChoices = [];
 let orderSubmitting = false;
 let orderErrorKey = "";
 
@@ -338,10 +344,17 @@ function formatPrice(value) {
   return currencyFormatters[currentLanguage].format(value);
 }
 
+function orderKind() {
+  return orderForm?.elements.namedItem("kind")?.value === "menu" ? "menu" : "carta";
+}
+
 function orderTotals() {
   let total = 0;
   let lines = 0;
   let unpriced = false;
+  if (orderKind() === "menu") {
+    return { total: DAILY_MENU_PRICE * dailyMenuChoices.length, lines: dailyMenuChoices.length, unpriced: false };
+  }
   for (const category of loadedMenuCategories ?? []) {
     for (const product of category.products) {
       const quantity = orderQuantities.get(product.id) ?? 0;
@@ -434,6 +447,160 @@ function buildOrderMenu() {
   orderMenu.replaceChildren(...groups);
 }
 
+const dailyMenuUnavailable = new Set();
+
+function dailyCourseOptions(day, course) {
+  return [1, 2, 3].map((n) => day?.[`${course}${n}`]).filter((dish) => dish && !dailyMenuUnavailable.has(dish));
+}
+
+function selectedDailyDay() {
+  const date = document.querySelector("#order-daily-date")?.value;
+  return (dailyMenuDays ?? []).find((day) => day.date === date) ?? null;
+}
+
+function buildDailyMenus() {
+  const box = document.querySelector("#order-daily-menus");
+  const countInput = document.querySelector("#order-daily-count");
+  if (!box || !countInput) {
+    return;
+  }
+  const day = selectedDailyDay();
+  const count = Math.max(1, Math.min(20, Math.floor(Number(countInput.value) || 1)));
+  const previous = dailyMenuChoices;
+  dailyMenuChoices = Array.from({ length: count }, (_, i) => ({ ...(previous[i] ?? {}) }));
+  const courses = [["first", "order.menuFirst"], ["second", "order.menuSecond"], ["dessert", "order.menuDessert"]];
+  const cards = dailyMenuChoices.map((choice, index) => {
+    const card = document.createElement("div");
+    card.className = "order-daily-menu";
+    const title = document.createElement("strong");
+    title.textContent = translate("order.menuNumber", { n: index + 1 });
+    card.append(title);
+    for (const [course, labelKey] of courses) {
+      const options = dailyCourseOptions(day, course);
+      if (!options.length) {
+        continue;
+      }
+      const field = document.createElement("div");
+      field.className = "form-field";
+      const label = document.createElement("label");
+      label.htmlFor = `order-daily-${index}-${course}`;
+      label.textContent = translate(labelKey);
+      const select = document.createElement("select");
+      select.id = `order-daily-${index}-${course}`;
+      const blank = document.createElement("option");
+      blank.value = "";
+      blank.textContent = "—";
+      select.append(blank, ...options.map((dish) => {
+        const option = document.createElement("option");
+        option.value = dish;
+        option.textContent = dish;
+        return option;
+      }));
+      if (choice[course] && options.includes(choice[course])) {
+        select.value = choice[course];
+      } else {
+        delete choice[course];
+      }
+      select.addEventListener("change", () => {
+        if (select.value) {
+          choice[course] = select.value;
+        } else {
+          delete choice[course];
+        }
+      });
+      field.append(label, select);
+      card.append(field);
+    }
+    return card;
+  });
+  box.replaceChildren(...cards);
+}
+
+function formatMenuDay(date) {
+  const parsed = new Date(`${date}T12:00:00`);
+  const text = parsed.toLocaleDateString(currentLanguage, { weekday: "long", day: "numeric", month: "long" });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// Muestra la carta o el menu del dia segun lo elegido, y deja el boton de menu inhabilitado
+// si no hay ningun dia publicado.
+function applyOrderKind() {
+  const menu = orderKind() === "menu";
+  const daily = document.querySelector("#order-daily");
+  if (daily) {
+    daily.hidden = !menu;
+  }
+  if (orderMenu) {
+    orderMenu.hidden = menu;
+  }
+  const kindMenu = document.querySelector("#order-kind-menu");
+  if (kindMenu) {
+    kindMenu.disabled = Array.isArray(dailyMenuDays) && dailyMenuDays.length === 0;
+  }
+  const note = document.querySelector("#order-daily-note");
+  if (note) {
+    note.textContent = Array.isArray(dailyMenuDays) && dailyMenuDays.length === 0
+      ? translate("order.menuNone")
+      : translate("order.menuNote", { price: formatPrice(DAILY_MENU_PRICE) });
+  }
+  const dateSelect = document.querySelector("#order-daily-date");
+  if (dateSelect) {
+    const previous = dateSelect.value;
+    dateSelect.replaceChildren(...(dailyMenuDays ?? []).map((day) => {
+      const option = document.createElement("option");
+      option.value = day.date;
+      option.textContent = formatMenuDay(day.date);
+      return option;
+    }));
+    if (previous && [...dateSelect.options].some((option) => option.value === previous)) {
+      dateSelect.value = previous;
+    }
+  }
+  if (menu) {
+    buildDailyMenus();
+  }
+}
+
+// Dias con menu publicado de hoy en adelante (el servidor vuelve a comprobarlo al pedir).
+async function loadDailyMenuDays() {
+  const client = getSupabaseClient();
+  if (!client) {
+    return;
+  }
+  const today = new Date();
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const limit = new Date(today);
+  limit.setDate(limit.getDate() + 14);
+  try {
+    const [days, unavailable] = await Promise.all([
+      client.from("encanto_weekly_menu_days")
+        .select("week_start, service_date, first1, first2, first3, second1, second2, second3, dessert1, dessert2, dessert3")
+        .gte("service_date", iso(today))
+        .lte("service_date", iso(limit))
+        .order("service_date")
+        .order("week_start", { ascending: false }),
+      client.from("encanto_unavailable_menu_items").select("name"),
+    ]);
+    if (days.error || unavailable.error) {
+      throw days.error || unavailable.error;
+    }
+    dailyMenuUnavailable.clear();
+    unavailable.data.forEach((item) => dailyMenuUnavailable.add(item.name));
+    const seen = new Set();
+    dailyMenuDays = days.data
+      .filter((row) => (seen.has(row.service_date) ? false : seen.add(row.service_date)))
+      .map((row) => ({ ...row, date: row.service_date }))
+      .filter((day) => ["first", "second", "dessert"].some((course) => dailyCourseOptions(day, course).length));
+  } catch (error) {
+    console.warn("No se pudo cargar el menú del día:", error);
+    dailyMenuDays = [];
+  }
+  if (orderDialog?.open) {
+    applyOrderKind();
+    renderOrderSummary();
+  }
+}
+
 function buildPickupTimes() {
   if (!orderTime) {
     return;
@@ -475,12 +642,15 @@ function openOrderDialog() {
     orderErrorKey = "";
   }
   orderQuantities.clear();
+  dailyMenuChoices = [];
   orderForm.reset();
   lastPrefillKey = "";
   prefillRequest += 1;
   orderPrefill.textContent = "";
   applyOrderMode();
   buildOrderMenu();
+  applyOrderKind();
+  loadDailyMenuDays();
   buildPickupTimes();
   renderOrderSummary();
   renderOrderError();
@@ -607,6 +777,14 @@ async function submitOrder(event) {
     orderErrorKey = "order.errorPhone";
   } else if (!time) {
     orderErrorKey = "order.noSlots";
+  } else if (orderKind() === "menu") {
+    const day = selectedDailyDay();
+    const needed = ["first", "second", "dessert"].filter((course) => dailyCourseOptions(day, course).length);
+    if (!day || !dailyMenuChoices.length) {
+      orderErrorKey = "order.errorMenu";
+    } else if (dailyMenuChoices.some((choice) => needed.some((course) => !choice[course]))) {
+      orderErrorKey = "order.errorMenuChoice";
+    }
   } else if (!orderTotals().lines) {
     orderErrorKey = "order.errorEmpty";
   }
@@ -625,7 +803,8 @@ async function submitOrder(event) {
   orderSubmitting = true;
   renderOrderError();
   try {
-    const items = [...orderQuantities].map(([product_id, quantity]) => ({ product_id, quantity }));
+    const isMenu = orderKind() === "menu";
+    const items = isMenu ? [] : [...orderQuantities].map(([product_id, quantity]) => ({ product_id, quantity }));
     const { data, error } = await client.rpc("encanto_public_place_order", {
       p_name: name,
       p_phone: phone,
@@ -637,6 +816,10 @@ async function submitOrder(event) {
       p_extra: delivery ? extra : "",
       p_postal_code: delivery ? postal : "",
       p_city: delivery ? city : "",
+      p_menu_date: isMenu ? selectedDailyDay().date : null,
+      p_menus: isMenu
+        ? dailyMenuChoices.map((c) => ({ first: c.first ?? "", second: c.second ?? "", dessert: c.dessert ?? "" }))
+        : [],
     });
     if (error) {
       throw error;
@@ -656,7 +839,9 @@ async function submitOrder(event) {
     });
   } catch (error) {
     console.error("No se pudo enviar el pedido:", error);
-    orderErrorKey = /Plato no disponible/i.test(String(error?.message))
+    orderErrorKey = /Men[úu] no disponible|Fecha de men[úu]/i.test(String(error?.message))
+      ? "order.errorMenu"
+      : /Plato no disponible/i.test(String(error?.message))
       ? "order.errorUnavailable"
       : /Demasiados pedidos/i.test(String(error?.message))
         ? "order.errorTooMany"
@@ -675,9 +860,19 @@ if (orderDialog && orderOpen && orderForm) {
   orderForm.addEventListener("change", (event) => {
     if (event.target.name === "mode") {
       applyOrderMode();
+    } else if (event.target.name === "kind") {
+      applyOrderKind();
+      renderOrderSummary();
+    } else if (event.target.name === "menuDate" || event.target.name === "menuCount") {
+      buildDailyMenus();
+      renderOrderSummary();
     } else if (event.target.name === "phone" || event.target.name === "email") {
       prefillOrderFromClient();
     }
+  });
+  document.querySelector("#order-daily-count")?.addEventListener("input", () => {
+    buildDailyMenus();
+    renderOrderSummary();
   });
   orderDialog.addEventListener("close", () => orderOpen.focus());
 }
