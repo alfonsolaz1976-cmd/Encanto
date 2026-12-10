@@ -1,6 +1,10 @@
 window.ENCANTO_TRANSLATIONS = {
   es: {
     ui: {
+      "greeting.added": "Además, hemos añadido tu {what} a tu ficha.",
+      "greeting.fieldPhone": "teléfono",
+      "greeting.fieldEmail": "correo electrónico",
+      "greeting.and": "y",
       "booking.phone": "Teléfono",
       "booking.email": "Correo electrónico (opcional)",
       "greeting.doneText": "Ya estás registrado. Gracias por dejar que te conozcamos mejor.",
@@ -139,6 +143,10 @@ window.ENCANTO_TRANSLATIONS = {
   },
   en: {
     ui: {
+      "greeting.added": "We have also added your {what} to your record.",
+      "greeting.fieldPhone": "phone number",
+      "greeting.fieldEmail": "email address",
+      "greeting.and": "and",
       "booking.phone": "Phone",
       "booking.email": "Email address (optional)",
       "greeting.doneText": "You are now registered. Thank you for letting us get to know you better.",
@@ -330,6 +338,10 @@ window.ENCANTO_TRANSLATIONS = {
   },
   fr: {
     ui: {
+      "greeting.added": "Nous avons aussi ajouté votre {what} à votre fiche.",
+      "greeting.fieldPhone": "numéro de téléphone",
+      "greeting.fieldEmail": "adresse e-mail",
+      "greeting.and": "et",
       "booking.phone": "Téléphone",
       "booking.email": "Adresse e-mail (facultatif)",
       "greeting.doneText": "Vous êtes inscrit. Merci de nous laisser mieux vous connaître.",

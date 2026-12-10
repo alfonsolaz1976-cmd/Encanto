@@ -150,6 +150,14 @@ function renderGreeting() {
   if (mode === "welcome") {
     title = translate("greeting.title", { name });
     text = translate(kind === "booking" ? "greeting.booking" : "greeting.contact");
+    const added = greeting.added || {};
+    if (added.phone || added.email) {
+      const what = [
+        added.phone ? translate("greeting.fieldPhone") : "",
+        added.email ? translate("greeting.fieldEmail") : "",
+      ].filter(Boolean).join(` ${translate("greeting.and")} `);
+      text += ` ${translate("greeting.added", { what })}`;
+    }
   } else if (mode === "done") {
     title = translate("greeting.doneTitle", { name });
     text = translate("greeting.doneText");
@@ -175,12 +183,12 @@ function renderGreeting() {
 // Devuelve true si se ha abierto el diálogo. Con cliente con ficha saluda; sin ficha
 // pregunta si quiere registrarse. Si el navegador no soporta <dialog>, no hace nada y el
 // formulario muestra su mensaje normal.
-function presentGreeting(context, known) {
+function presentGreeting(context, known, added = null) {
   if (!greetingDialog || typeof greetingDialog.showModal !== "function") {
     return false;
   }
   if (known?.id) {
-    greeting = { mode: "welcome", kind: context.kind, name: known.firstName };
+    greeting = { mode: "welcome", kind: context.kind, name: known.firstName, added };
   } else {
     greeting = {
       mode: "register",
@@ -199,6 +207,30 @@ function presentGreeting(context, known) {
     greetingDialog.showModal();
   }
   return true;
+}
+
+// Si el cliente tiene ficha, se completan en ella los datos que acaba de escribir y que
+// faltaban (solo huecos: nunca se sobrescribe lo que ya hay). Devuelve qué se ha añadido.
+async function completeKnownClient(client, { reservationId = null, kind, phone, email }) {
+  if (!email && !phone) {
+    return { phone: false, email: false };
+  }
+  try {
+    const { data, error } = await client.rpc("encanto_public_complete_client", {
+      p_reservation_id: reservationId,
+      p_link_contact: kind === "contact",
+      p_phone: phone || "",
+      p_email: email || "",
+    });
+    if (error) {
+      throw error;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return { phone: Boolean(row?.filled_phone), email: Boolean(row?.filled_email) };
+  } catch (error) {
+    console.warn("No se pudo completar la ficha del cliente:", error);
+    return { phone: false, email: false };
+  }
 }
 
 async function registerClient() {
@@ -341,9 +373,13 @@ async function submitContact(event) {
       throw error;
     }
     contactForm.reset();
+    const added = known?.id
+      ? await completeKnownClient(client, { kind: "contact", phone: message.phone, email: message.email })
+      : null;
     const shown = presentGreeting(
       { kind: "contact", fullName: message.name, phone: message.phone, email: message.email },
       known,
+      added,
     );
     contactStatusKey = shown ? "" : "form.success";
   } catch (error) {
@@ -451,9 +487,13 @@ async function submitBooking(event) {
 
     bookingForm.reset();
     setBookingDateMinimum();
+    const added = known?.id
+      ? await completeKnownClient(client, { kind: "booking", reservationId: reservation.id, phone, email })
+      : null;
     const shown = presentGreeting(
       { kind: "booking", fullName: name, phone, email, reservationId: reservation.id },
       known,
+      added,
     );
     bookingStatusKey = shown ? "" : "booking.success";
   } catch (error) {

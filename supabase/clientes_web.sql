@@ -139,6 +139,66 @@ grant execute on function public.encanto_public_find_client(text, text) to anon;
 -- Si el teléfono o el correo ya pertenecen a una ficha, no se crea otra: se devuelve esa.
 -- Devuelve solo el id de la ficha, nunca datos de otros clientes.
 -- ---------------------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------------------
+-- Completar la ficha con lo que el cliente acaba de escribir.
+--
+-- Regla: solo se RELLENAN huecos; un dato que la ficha ya tiene nunca se sobrescribe, porque
+-- quien conozca el teléfono de otra persona podría cambiarle el correo y desviar sus avisos.
+-- Si el teléfono o el correo escritos chocan con otra ficha distinta, tampoco se rellena
+-- (daría dos fichas con el mismo contacto). El nombre no se toca: lo fija el restaurante.
+-- Es interna: solo la llaman las funciones de este fichero.
+-- ---------------------------------------------------------------------------------------
+create or replace function public.encanto_fill_client(
+  p_client_id text,
+  p_phone text default '',
+  p_email text default '',
+  p_birth_date date default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_phone text := public.encanto_norm_phone(p_phone);
+  v_email text := public.encanto_norm_email(p_email);
+  v_row public.encanto_clients%rowtype;
+begin
+  if length(v_phone) < 9 then
+    v_phone := '';
+  end if;
+  if position('@' in v_email) < 2 then
+    v_email := '';
+  end if;
+
+  select * into v_row from public.encanto_clients where id = p_client_id for update;
+  if not found then
+    return;
+  end if;
+
+  if v_phone <> '' and btrim(v_row.phone) = ''
+     and not exists (
+       select 1 from public.encanto_clients as o
+       where o.id <> v_row.id and public.encanto_norm_phone(o.phone) = v_phone) then
+    update public.encanto_clients set phone = v_phone where id = v_row.id;
+  end if;
+
+  if v_email <> '' and btrim(v_row.email) = ''
+     and not exists (
+       select 1 from public.encanto_clients as o
+       where o.id <> v_row.id and public.encanto_norm_email(o.email) = v_email) then
+    update public.encanto_clients set email = lower(v_email) where id = v_row.id;
+  end if;
+
+  if p_birth_date is not null and v_row.birth_date is null
+     and p_birth_date <= current_date and p_birth_date >= date '1900-01-01' then
+    update public.encanto_clients set birth_date = p_birth_date where id = v_row.id;
+  end if;
+end;
+$$;
+
+revoke all on function public.encanto_fill_client(text, text, text, date) from public, anon, authenticated;
+
 create or replace function public.encanto_public_register_client(
   p_name text,
   p_phone text default '',
@@ -187,7 +247,10 @@ begin
   order by c.position
   limit 1;
 
-  if v_id is null then
+  if v_id is not null then
+    -- Ya existía: no se duplica, y se completan los huecos con lo que acaba de escribir.
+    perform public.encanto_fill_client(v_id, v_phone, v_email, p_birth_date);
+  else
     -- Evita dos altas simultáneas con el mismo contacto.
     perform pg_advisory_xact_lock(hashtext('encanto_public_register_client'));
     v_id := 'CLI-WEB-' || lpad((
@@ -231,3 +294,56 @@ $$;
 
 revoke all on function public.encanto_public_register_client(text, text, text, date, text, text, boolean) from public;
 grant execute on function public.encanto_public_register_client(text, text, text, date, text, text, boolean) to anon;
+
+-- ---------------------------------------------------------------------------------------
+-- Completar la ficha de un cliente reconocido, desde la reserva o el mensaje que se acaba
+-- de guardar. La web NO manda el id de la ficha: se toma de la propia reserva (que tiene que
+-- ser de la web y reciente), así nadie puede completar la ficha de otra persona a ciegas.
+-- Devuelve qué campos se han rellenado, para que la web pueda decírselo al cliente.
+-- ---------------------------------------------------------------------------------------
+create or replace function public.encanto_public_complete_client(
+  p_reservation_id text default null,
+  p_link_contact boolean default false,
+  p_phone text default '',
+  p_email text default ''
+)
+returns table (filled_phone boolean, filled_email boolean)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_client text;
+  v_before public.encanto_clients%rowtype;
+  v_after public.encanto_clients%rowtype;
+begin
+  if p_reservation_id is not null then
+    select r.client_id into v_client
+    from public.encanto_reservations as r
+    where r.id = p_reservation_id and r.id like 'RSV-WEB-%';
+  elsif p_link_contact then
+    select m.client_id into v_client
+    from public.encanto_contact_messages as m
+    where m.client_id is not null
+      and m.created_at > now() - interval '10 minutes'
+      and ((public.encanto_norm_phone(p_phone) <> '' and public.encanto_norm_phone(m.phone) = public.encanto_norm_phone(p_phone))
+        or (public.encanto_norm_email(p_email) <> '' and public.encanto_norm_email(m.email) = public.encanto_norm_email(p_email)))
+    order by m.created_at desc
+    limit 1;
+  end if;
+
+  if v_client is null then
+    return;
+  end if;
+
+  select * into v_before from public.encanto_clients where id = v_client;
+  perform public.encanto_fill_client(v_client, p_phone, p_email, null);
+  select * into v_after from public.encanto_clients where id = v_client;
+
+  return query select (btrim(v_before.phone) = '' and btrim(v_after.phone) <> ''),
+                      (btrim(v_before.email) = '' and btrim(v_after.email) <> '');
+end;
+$$;
+
+revoke all on function public.encanto_public_complete_client(text, boolean, text, text) from public;
+grant execute on function public.encanto_public_complete_client(text, boolean, text, text) to anon;
