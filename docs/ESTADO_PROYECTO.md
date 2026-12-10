@@ -18,6 +18,9 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 - Gestión de catálogo, reservas, clientes, proveedores y necesidades en el estado de demostración.
 - Planificación de menú semanal de Cocina.
 - Web pública con carta conectada a Supabase, idiomas Español/Inglés/Francés y página de reservas enlazada con la aplicación.
+- Identidad visual de la web pública alineada con <https://encantodelnorte.es/>: paleta naranja `#f67201` y negra, tipografías Playfair Display (títulos) y Plus Jakarta Sans (texto), logo y favicon, portada, «Sobre nosotros», cuatro categorías con foto (Carnes, Entrantes, Postres, Hamburguesas), cuatro características con icono, bloque «Reserva tu mesa» y pie con dirección, horario, teléfono y enlaces legales. Los textos nuevos están en los tres idiomas.
+- Las imágenes de esa web (logo, fotos de platos, iconos y fondos) están copiadas en `web_original/img/`. Se descargaron con el visto bueno de la persona responsable; conviene confirmar que tiene derechos sobre ellas antes de publicar.
+- La carpeta de la web pública se llama `web_original` (antes `web_originao`, por un error de nombre).
 - Esquema Supabase en `supabase/setup.sql` y plantilla de configuración en `supabase/config.example.js`.
 
 ## Límites conocidos
@@ -29,6 +32,9 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 - La aplicación guarda una instantánea completa. Dos sesiones pueden sobrescribirse entre sí.
 - El formulario de contacto público solo muestra un estado de demostración y no envía datos.
 - No hay herramientas de build ni una suite automatizada de pruebas configurada.
+- La web pública se revisó en escritorio con capturas; no se ha validado en móvil ni en el pie de `reservas.html`.
+- Los enlaces legales del pie (aviso legal, privacidad, cookies, accesibilidad) apuntan a las páginas de `encantodelnorte.es`, porque en esta web no existen. No se ha incluido el banner del Kit Digital de esa web.
+- El horario del pie (9:00–24:00) se tomó de esa web y no está contrastado con el restaurante.
 
 ## Supabase activo
 
