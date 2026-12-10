@@ -1,6 +1,12 @@
 window.ENCANTO_TRANSLATIONS = {
   es: {
     ui: {
+      "booking.successKnown": "¡Hola de nuevo, {name}! Qué alegría volver a verte. Hemos guardado tu solicitud en tu ficha y el restaurante te confirmará pronto.",
+      "form.configError": "El formulario no está disponible ahora. Llama al restaurante.",
+      "form.saveError": "No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo, o llama al restaurante.",
+      "form.successKnown": "¡Hola de nuevo, {name}! Qué alegría volver a verte por aquí. Hemos recibido tu mensaje y te responderemos enseguida.",
+      "form.success": "Mensaje recibido. El restaurante te responderá lo antes posible.",
+      "form.submitting": "Enviando tu mensaje…",
       "footer.backToTop": "Volver arriba",
       "categories.eyebrow": "Sabores que conquistan",
       "categories.title": "Descubre nuestra cocina",
@@ -90,7 +96,7 @@ window.ENCANTO_TRANSLATIONS = {
       "form.privacyPrefix": "He leído la",
       "form.privacyLink": "Política de privacidad",
       "form.privacySuffix": "y acepto las condiciones.",
-      "form.demo": "Formulario de demostración: los datos no se envían ni se guardan.",
+      "form.demo": "Tus datos se guardan para que el restaurante pueda responderte.",
       "form.submitted": "Esta es una demostración: la consulta no se ha enviado ni guardado.",
       "form.submit": "Enviar consulta",
       "booking.eyebrow": "Reservas · Encanto del Norte",
@@ -119,6 +125,12 @@ window.ENCANTO_TRANSLATIONS = {
   },
   en: {
     ui: {
+      "booking.successKnown": "Welcome back, {name}! So good to see you again. Your request is saved on your record and the restaurant will confirm shortly.",
+      "form.configError": "The form is not available right now. Please call the restaurant.",
+      "form.saveError": "The message could not be sent. Check your connection and try again, or call the restaurant.",
+      "form.successKnown": "Welcome back, {name}! So good to see you again. We have received your message and will reply shortly.",
+      "form.success": "Message received. The restaurant will reply as soon as possible.",
+      "form.submitting": "Sending your message…",
       "footer.backToTop": "Back to top",
       "categories.eyebrow": "Flavours that win you over",
       "categories.title": "Discover our cuisine",
@@ -208,7 +220,7 @@ window.ENCANTO_TRANSLATIONS = {
       "form.privacyPrefix": "I have read the",
       "form.privacyLink": "Privacy Policy",
       "form.privacySuffix": "and accept the terms.",
-      "form.demo": "Demo form: your details are not sent or stored.",
+      "form.demo": "Your details are saved so the restaurant can reply to you.",
       "form.submitted": "This is a demo: your enquiry has not been sent or stored.",
       "form.submit": "Send enquiry",
       "booking.eyebrow": "Reservations · Encanto del Norte",
@@ -290,6 +302,12 @@ window.ENCANTO_TRANSLATIONS = {
   },
   fr: {
     ui: {
+      "booking.successKnown": "Content de vous revoir, {name} ! Votre demande est enregistrée sur votre fiche et le restaurant vous la confirmera bientôt.",
+      "form.configError": "Le formulaire n'est pas disponible pour le moment. Appelez le restaurant.",
+      "form.saveError": "Le message n'a pas pu être envoyé. Vérifiez votre connexion et réessayez, ou appelez le restaurant.",
+      "form.successKnown": "Content de vous revoir, {name} ! Nous avons bien reçu votre message et nous vous répondrons très vite.",
+      "form.success": "Message reçu. Le restaurant vous répondra dès que possible.",
+      "form.submitting": "Envoi de votre message…",
       "footer.backToTop": "Retour en haut",
       "categories.eyebrow": "Des saveurs qui séduisent",
       "categories.title": "Découvrez notre cuisine",
@@ -379,7 +397,7 @@ window.ENCANTO_TRANSLATIONS = {
       "form.privacyPrefix": "J'ai lu la",
       "form.privacyLink": "Politique de confidentialité",
       "form.privacySuffix": "et j'accepte les conditions.",
-      "form.demo": "Formulaire de démonstration : vos données ne sont ni envoyées ni enregistrées.",
+      "form.demo": "Vos données sont enregistrées pour que le restaurant puisse vous répondre.",
       "form.submitted": "Démonstration : votre demande n'a pas été envoyée ni enregistrée.",
       "form.submit": "Envoyer la demande",
       "booking.eyebrow": "Réservations · Encanto del Norte",

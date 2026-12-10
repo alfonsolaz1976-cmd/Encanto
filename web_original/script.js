@@ -6,8 +6,11 @@ let currentLanguage = getSavedLanguage();
 let loadedMenuCategories = null;
 let menuLoadState = "loading";
 let menuAvailableCount = 0;
-let contactFormSubmitted = false;
+let contactStatusKey = "form.demo";
+let contactGreetingName = "";
+let contactSubmitting = false;
 let bookingStatusKey = "";
+let bookingGreetingName = "";
 let bookingSubmitting = false;
 
 function getSavedLanguage() {
@@ -63,9 +66,7 @@ function applyLanguage(language, persist = true) {
     updateMenuToggleLabel();
   }
   if (contactStatus) {
-    contactStatus.textContent = translate(
-      contactFormSubmitted ? "form.submitted" : "form.demo",
-    );
+    updateContactStatus();
   }
   updateBookingStatus();
   if (menuStatus) {
@@ -124,13 +125,94 @@ if (menuToggle && primaryNavigation) {
 
 const contactForm = document.querySelector("#contact-form");
 const contactStatus = document.querySelector("#contact-status");
+const contactSubmitButton = contactForm?.querySelector('button[type="submit"]');
+
+function getSupabaseClient() {
+  const config = window.ENCANTO_SUPABASE_CONFIG;
+  if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) {
+    return null;
+  }
+  return window.supabase.createClient(config.url, config.publishableKey, {
+    auth: { persistSession: false },
+  });
+}
+
+// Busca un cliente por teléfono o correo. La función de Supabase solo responde si la
+// coincidencia es única y devuelve el nombre de pila, nunca una lista. Si falla, la
+// reserva o el mensaje se guardan igualmente, sin saludo personalizado.
+async function findKnownClient(client, { phone = "", email = "" }) {
+  try {
+    const { data, error } = await client.rpc("encanto_public_find_client", {
+      p_phone: phone,
+      p_email: email,
+    });
+    if (error) {
+      throw error;
+    }
+    const match = Array.isArray(data) ? data[0] : data;
+    return match?.client_id ? { id: match.client_id, firstName: match.first_name || "" } : null;
+  } catch (error) {
+    console.warn("No se pudo comprobar si el contacto ya existe:", error);
+    return null;
+  }
+}
+
+function updateContactStatus() {
+  if (contactStatus) {
+    contactStatus.textContent = translate(contactStatusKey, { name: contactGreetingName });
+  }
+  if (contactSubmitButton) {
+    contactSubmitButton.disabled = contactSubmitting;
+  }
+}
+
+async function submitContact(event) {
+  event.preventDefault();
+  if (contactSubmitting || !contactForm.reportValidity()) {
+    return;
+  }
+  const field = (name) => contactForm.elements.namedItem(name).value.trim();
+  const message = {
+    name: field("name"),
+    phone: field("phone"),
+    email: field("email"),
+    message: field("message"),
+    language: currentLanguage,
+  };
+
+  const client = getSupabaseClient();
+  if (!client) {
+    contactStatusKey = "form.configError";
+    updateContactStatus();
+    return;
+  }
+
+  contactSubmitting = true;
+  contactStatusKey = "form.submitting";
+  contactGreetingName = "";
+  updateContactStatus();
+  try {
+    const known = await findKnownClient(client, { phone: message.phone, email: message.email });
+    const { error } = await client
+      .from("encanto_contact_messages")
+      .insert({ ...message, client_id: known?.id ?? null });
+    if (error) {
+      throw error;
+    }
+    contactForm.reset();
+    contactGreetingName = known?.firstName || "";
+    contactStatusKey = known ? "form.successKnown" : "form.success";
+  } catch (error) {
+    console.error("No se pudo guardar el mensaje de contacto:", error);
+    contactStatusKey = "form.saveError";
+  } finally {
+    contactSubmitting = false;
+    updateContactStatus();
+  }
+}
 
 if (contactForm && contactStatus) {
-  contactForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    contactFormSubmitted = true;
-    contactStatus.textContent = translate("form.submitted");
-  });
+  contactForm.addEventListener("submit", submitContact);
 }
 
 const bookingForm = document.querySelector("#booking-form");
@@ -140,7 +222,9 @@ const bookingDateInput = document.querySelector("#booking-date");
 
 function updateBookingStatus() {
   if (bookingStatus) {
-    bookingStatus.textContent = bookingStatusKey ? translate(bookingStatusKey) : "";
+    bookingStatus.textContent = bookingStatusKey
+      ? translate(bookingStatusKey, { name: bookingGreetingName })
+      : "";
   }
   if (bookingSubmitButton) {
     bookingSubmitButton.disabled = bookingSubmitting;
@@ -178,8 +262,8 @@ async function submitBooking(event) {
     return;
   }
 
-  const config = window.ENCANTO_SUPABASE_CONFIG;
-  if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) {
+  const client = getSupabaseClient();
+  if (!client) {
     bookingStatusKey = "booking.configError";
     updateBookingStatus();
     return;
@@ -187,11 +271,13 @@ async function submitBooking(event) {
 
   bookingSubmitting = true;
   bookingStatusKey = "";
+  bookingGreetingName = "";
   updateBookingStatus();
   try {
-    const client = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: { persistSession: false },
-    });
+    const known = await findKnownClient(
+      client,
+      contact.includes("@") ? { email: contact } : { phone: contact },
+    );
     const { data: lastReservation, error: positionError } = await client
       .from("encanto_reservations")
       .select("position")
@@ -205,6 +291,7 @@ async function submitBooking(event) {
     const reservation = {
       id: `RSV-WEB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       position: Number(lastReservation?.position ?? 0) + 1,
+      client_id: known?.id ?? null,
       name,
       contact,
       reservation_date: bookingForm.elements.namedItem("date").value,
@@ -222,7 +309,8 @@ async function submitBooking(event) {
 
     bookingForm.reset();
     setBookingDateMinimum();
-    bookingStatusKey = "booking.success";
+    bookingGreetingName = known?.firstName || "";
+    bookingStatusKey = known ? "booking.successKnown" : "booking.success";
   } catch (error) {
     console.error("No se pudo guardar la solicitud de reserva:", error);
     bookingStatusKey = "booking.saveError";

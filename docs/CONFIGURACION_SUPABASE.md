@@ -23,8 +23,15 @@ Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescri
 1. Crea un proyecto Supabase separado para pruebas.
 2. Revisa `supabase/setup.sql` antes de ejecutarlo en el SQL Editor del proyecto.
 3. Ejecuta el script para crear las tablas, las políticas demo y las funciones de carga/guardado.
-4. Configura `supabase/config.local.js` con la URL y la clave pública de ese proyecto.
-5. Sirve el repositorio por HTTP y abre la aplicación. Si la función de carga no encuentra estado compartido, la aplicación inicializa el estado de demostración.
+4. Ejecuta después `supabase/clientes_web.sql`: crea la tabla de mensajes del formulario de contacto y la función con la que la web reconoce a un cliente por teléfono o correo. Sin él, el contacto no se guarda y la web no saluda por el nombre.
+5. Configura `supabase/config.local.js` con la URL y la clave pública de ese proyecto.
+6. Sirve el repositorio por HTTP y abre la aplicación. Si la función de carga no encuentra estado compartido, la aplicación inicializa el estado de demostración.
+
+### Reconocer a un cliente desde la web
+
+Al enviar una reserva o un mensaje de contacto, la web llama a `encanto_public_find_client` con el teléfono o el correo. Si coincide **un único** cliente, saluda por su nombre de pila y la reserva queda enlazada a su ficha. Si no hay coincidencia, o hay varias, no saluda por el nombre y todo se guarda igualmente. El teléfono se compara por sus últimas 9 cifras, y el correo sin distinguir mayúsculas.
+
+La función solo devuelve el id y el nombre de pila, nunca una lista, y la web no lee la tabla de clientes. Aun así, con la clave pública cualquiera puede comprobar si un teléfono o correo concreto es de un cliente. Con datos reales habría que limitar los intentos y no revelar el nombre hasta confirmar el contacto por otra vía.
 
 El script incluye una migración desde la antigua tabla `encanto_demo_state` y, tras migrar, elimina esa tabla. Antes de volver a ejecutar el SQL en una base con datos, revisa el script y realiza una copia de seguridad.
 
