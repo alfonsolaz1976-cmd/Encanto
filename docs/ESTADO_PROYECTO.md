@@ -90,7 +90,7 @@ Verificación del pedido, el 10 de diciembre de 2026, contra la API con copia de
 
 Fallos que aparecieron al verificar y ya están corregidos: el guardado de la aplicación anulaba el enlace de una reserva web a una ficha de la aplicación, y una referencia ambigua a `client_id` en `encanto_public_place_order` impedía los pedidos a domicilio de clientes con ficha.
 
-No se ha visto el popup ni el formulario de pedido en el navegador: Edge sin ventana no abre el puerto de depuración en el equipo donde se desarrolló, así que la interfaz solo está comprobada leyendo el código y con la API. La persona responsable comprobó a mano el 10 de diciembre de 2026 que, sin ficha, la dirección de un pedido a domicilio llega a la ficha al registrarse. **Sin comprobar contra la API ni en el navegador:** el menú del día en el pedido y la muestra de pedidos web en la aplicación de gestión. La lógica de la aplicación (mezcla de pedidos, marca «Web», `nextOrderId`) solo se probó aislada, sin red.
+No se ha visto el popup ni el formulario de pedido en el navegador: Edge sin ventana no abre el puerto de depuración en el equipo donde se desarrolló, así que la interfaz solo está comprobada leyendo el código y con la API. La persona responsable comprobó a mano el 10 de diciembre de 2026 que, sin ficha, la dirección de un pedido a domicilio llega a la ficha al registrarse. La persona responsable también probó a mano, el 10 de diciembre de 2026, el menú del día en el pedido y la muestra de pedidos web en la aplicación de gestión (lo declara ella; no se comprobó contra la API ni con un navegador automatizado). La lógica de la aplicación (mezcla de pedidos, marca «Web», `nextOrderId`) además se probó aislada, sin red.
 
 El estado `Terminado` usa la columna de texto existente `encanto_tables.state`; no requiere actualización de la base de datos.
 
@@ -103,9 +103,10 @@ El estado `Terminado` usa la columna de texto existente `encanto_tables.state`; 
 
 ## Próximos pasos posibles
 
-1. Probar en el navegador el popup (cliente con ficha, sin ficha y registro, en reserva, contacto y pedido), el formulario de pedido (autorrelleno, recoger y a domicilio, carta y menú del día) y los pedidos web en la aplicación de gestión, y mostrar en ella los mensajes de contacto y las fichas web. Validar visualmente los perfiles operativos con datos ficticios. La web pública (escritorio y móvil), el pie de reservas y el horario del pie ya los verificó la persona responsable el 10 de diciembre de 2026.
+1. Mostrar en la aplicación de gestión los mensajes de contacto y las fichas web (exige autenticación real). Validar visualmente los perfiles operativos con datos ficticios. La web pública (escritorio y móvil), el pie de reservas y el horario del pie ya los verificó la persona responsable el 10 de diciembre de 2026.
 2. Sustituir los indicadores ilustrativos por métricas reales solo cuando se defina el alcance de caja y ventas.
 3. Antes de producción, diseñar autenticación, permisos, RLS, API pública para pedidos/reservas y política de copias de seguridad.
 4. Definir pasarela de pago, zonas/costes de reparto y reglas de confirmación si se quieren pedidos online reales.
+5. **Reservas sin hueco (pendiente, pedido por la persona responsable el 10 de diciembre de 2026):** cuando se pide una reserva y no hay hueco, la web debe decirlo y ofrecer opciones ese mismo día (otras horas con sitio). Hoy no se comprueba nada: las solicitudes no verifican aforo y siempre se guardan como `Pendiente`. Antes hay que decidir qué es «hueco»: capacidad total por turno, mesas del plano, duración de la reserva y horario del restaurante; ninguno de esos datos existe hoy en la base.
 
 No ejecutar el punto de producción sobre el proyecto actual sin un proyecto separado, un plan de migración y políticas revisadas.
