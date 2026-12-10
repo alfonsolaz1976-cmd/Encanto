@@ -32,7 +32,12 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 
 ## Supabase activo
 
-La configuración local `supabase/config.local.js` existe y está excluida de Git. El 10 de diciembre de 2026 se comprobó que las tablas utilizadas por la carta respondían y que `encanto_demo_load_state()` devolvía un estado compatible con la aplicación. Esta comprobación no requiere volver a ejecutar el SQL.
+La configuración local `supabase/config.local.js` existe y está excluida de Git. El 10 de diciembre de 2026 se verificó, tras ejecutar `supabase/setup.sql` completo:
+
+- **Lectura:** las 12 tablas `encanto_*` responden al rol anónimo y `encanto_demo_load_state()` devuelve un estado compatible con la aplicación (5 pedidos, 12 mesas, 6 clientes, 5 reservas, 41 platos, 8 categorías).
+- **Escritura:** `encanto_demo_save_state()` guarda y el cambio se lee de vuelta. Se probó con un guardado idéntico, un cambio de un campo y la restauración del estado original, que quedó sin diferencias.
+
+Antes de ejecutar el SQL completo, la carta se leía pero el resto de tablas y las dos funciones devolvían `permission denied`: si reaparece, falta aplicar `setup.sql`. La prueba se hizo contra la API, no desde la interfaz; no se ha validado en el navegador. En redes con inspección TLS, Node necesita `NODE_OPTIONS=--use-system-ca` para llamar a Supabase desde scripts; el navegador no se ve afectado.
 
 El estado `Terminado` usa la columna de texto existente `encanto_tables.state`; no requiere actualización de la base de datos.
 
