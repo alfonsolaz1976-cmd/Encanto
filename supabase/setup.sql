@@ -417,6 +417,41 @@ begin
   where l.kind = 'order' and l.id = o.id
     and exists (select 1 from public.encanto_clients as c where c.id = l.client_id);
 
+  -- Orden de las listas. La aplicacion vuelve a numerar sus filas desde 1 y las de la web
+  -- (WEB-*, RSV-WEB-*, CLI-WEB-*) conservan la posicion que tenian, asi que dos filas podian
+  -- quedar con la misma y el orden entre ellas dependia del azar. Se renumeran todas de forma
+  -- contigua: primero las de la aplicacion, en el orden que ella les da, y detras las de la
+  -- web, en el orden en que llegaron. Solo cambia `position`; ningun otro dato se toca.
+  update public.encanto_orders as o
+  set position = ranked.nueva
+  from (
+    select id, row_number() over (
+      order by (id like 'WEB-%'), position, id
+    ) as nueva
+    from public.encanto_orders
+  ) as ranked
+  where o.id = ranked.id and o.position is distinct from ranked.nueva;
+
+  update public.encanto_reservations as r
+  set position = ranked.nueva
+  from (
+    select id, row_number() over (
+      order by (id like 'RSV-WEB-%'), position, id
+    ) as nueva
+    from public.encanto_reservations
+  ) as ranked
+  where r.id = ranked.id and r.position is distinct from ranked.nueva;
+
+  update public.encanto_clients as c
+  set position = ranked.nueva
+  from (
+    select id, row_number() over (
+      order by (id like 'CLI-WEB-%'), position, id
+    ) as nueva
+    from public.encanto_clients
+  ) as ranked
+  where c.id = ranked.id and c.position is distinct from ranked.nueva;
+
   insert into public.encanto_purchase_needs (
     id, position, item, quantity, unit, source, detail, status,
     supplier_id, menu_item_name, order_id
