@@ -25,6 +25,7 @@
 - Cocina recibe platos y los distribuye por estación.
 - Cada plato puede avanzar de forma individual.
 - Mesa recibe avisos de platos listos.
+- La mesa pasa a estado Terminado cuando todos sus platos activos de Cocina están listos.
 - Incidencias y demoras deben quedar visibles.
 
 ## Administración y control
@@ -36,7 +37,7 @@
 ## Estados orientativos
 Pedido: recibido, aceptado, en preparación, parcialmente listo, listo, en reparto, entregado, cancelado.
 Línea/plato: pendiente, preparando, listo, entregado, cancelado.
-Mesa: libre, reservada, ocupada, pendiente de cobro, cerrada.
+Mesa: libre, reservada, ocupada, terminada, pendiente de cobro, cerrada.
 
 ## Requisitos no funcionales
 - Interfaz táctil con botones amplios y legibles.

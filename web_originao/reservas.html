@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5ef">
+    <title data-i18n="booking.title">Reserva tu mesa · Encanto del Norte</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido" data-i18n="common.skip">Saltar al contenido</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="./index.html" aria-label="Encanto del Norte, inicio" data-i18n-aria-label="brand.label">
+          <span class="brand-name">Encanto</span>
+          <span class="brand-subtitle">del Norte</span>
+        </a>
+
+        <div class="header-tools">
+          <label class="language-picker" for="language-select">
+            <span class="visually-hidden" id="language-label" data-i18n="language.label">Idioma</span>
+            <select id="language-select" aria-labelledby="language-label">
+              <option value="es">Español</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </label>
+
+          <button
+            class="nav-toggle"
+            type="button"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Abrir menú de navegación"
+          >
+            <span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="nav-toggle-text">Menú</span>
+          </button>
+        </div>
+
+        <nav class="primary-nav" id="primary-navigation" aria-label="Navegación principal" data-i18n-aria-label="nav.label">
+          <a href="./index.html#inicio" data-i18n="nav.home">Inicio</a>
+          <a href="./index.html#sobre-nosotros" data-i18n="nav.about">Sobre nosotros</a>
+          <a href="./index.html#carta" data-i18n="nav.menu">Menú</a>
+          <a href="./reservas.html" aria-current="page" data-i18n="nav.booking">Reservar</a>
+          <a href="./index.html#contacto" data-i18n="nav.contact">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="contenido" tabindex="-1">
+      <section class="booking-section" aria-labelledby="booking-title">
+        <div class="booking-card">
+          <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="booking.eyebrow">Reservas · Encanto del Norte</span></p>
+          <h1 id="booking-title" data-i18n="booking.title">Reserva tu mesa</h1>
+          <p class="booking-description" data-i18n="booking.description">Completa tu solicitud desde nuestra app. La reserva se añadirá a la agenda del restaurante.</p>
+
+          <ol class="booking-steps">
+            <li><span class="booking-step-number" aria-hidden="true">01</span><span data-i18n="booking.stepOne">Abre el formulario de reservas en la app.</span></li>
+            <li><span class="booking-step-number" aria-hidden="true">02</span><span data-i18n="booking.stepTwo">Elige fecha, hora y número de personas.</span></li>
+            <li><span class="booking-step-number" aria-hidden="true">03</span><span data-i18n="booking.stepThree">Envía la solicitud y el equipo podrá verla en la agenda.</span></li>
+          </ol>
+
+          <a class="button button--primary booking-app-link" href="../index.html?reservation=1">
+            <span data-i18n="booking.openApp">Continuar en la app de reservas</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+
+          <p class="booking-call">
+            <span data-i18n="booking.call">¿Prefieres llamar? Contacta con el restaurante.</span>
+            <a href="tel:+34949094577">949 094 577</a>
+          </p>
+          <a class="booking-back" href="./index.html" data-i18n="booking.back">Volver al inicio</a>
+        </div>
+      </section>
+    </main>
+
+    <script src="./translations.js" defer></script>
+    <script src="./script.js" defer></script>
+  </body>
+</html>

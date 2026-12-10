@@ -219,7 +219,7 @@ main {
   text-transform: uppercase;
 }
 
-.eyebrow span {
+.eyebrow > span[aria-hidden="true"] {
   width: 0.55rem;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -629,6 +629,106 @@ main {
   padding: 1.5rem;
   color: var(--color-muted, #68746d);
   text-align: center;
+}
+
+.contact-booking-link {
+  margin-top: 1.5rem;
+  background: var(--color-paper);
+  color: var(--color-green-dark);
+}
+
+.contact-booking-link:hover {
+  background: #e9bd91;
+}
+
+.booking-section {
+  display: grid;
+  min-height: calc(100svh - 6rem);
+  place-items: center;
+  padding: clamp(3rem, 8vw, 6rem) var(--page-gutter);
+  background:
+    radial-gradient(ellipse at 85% 20%, rgb(215 138 86 / 12%), transparent 32%),
+    #f0eee7;
+}
+
+.booking-card {
+  width: min(100%, 54rem);
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border: 1px solid rgb(32 53 45 / 8%);
+  border-radius: 1rem;
+  background: #fffefa;
+  box-shadow: 0 1.25rem 3rem rgb(32 53 45 / 8%);
+}
+
+.booking-card h1 {
+  margin: 1.2rem 0 1rem;
+  color: var(--color-green-dark);
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.booking-description {
+  max-width: 42rem;
+  color: var(--color-muted, #68746d);
+  line-height: 1.8;
+}
+
+.booking-steps {
+  display: grid;
+  gap: 1rem;
+  margin: 2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  line-height: 1.6;
+}
+
+.booking-step-number {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(39 76 60 / 9%);
+  color: var(--color-green);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.booking-app-link {
+  margin-top: 0.5rem;
+}
+
+.booking-call {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  margin: 1.5rem 0 0;
+  color: var(--color-muted, #68746d);
+  font-size: 0.88rem;
+}
+
+.booking-call a,
+.booking-back {
+  color: var(--color-green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.booking-back {
+  display: inline-block;
+  margin-top: 1.25rem;
+  font-size: 0.88rem;
 }
 
 .menu-action {

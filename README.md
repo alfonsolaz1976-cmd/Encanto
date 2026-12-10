@@ -29,16 +29,20 @@ Desde Mesa, al añadir a una comanda activa, se puede seleccionar un plato o beb
 
 Desde Barra se pueden añadir bebidas de carta o bebidas manuales, indicando el origen y la cantidad. Si el origen es una mesa con una comanda activa, la bebida se agrega a esa comanda como una nueva línea pendiente; si no hay una comanda activa, se crea una nueva. Las bebidas sin precio configurado requieren indicar su precio.
 
-Al añadir una comanda desde Mesa, su estado pasa a Ocupada y los contadores de mesas libres/ocupadas se recalculan.
+Al añadir una comanda desde Mesa, su estado pasa a Ocupada y los contadores de mesas libres/ocupadas se recalculan. Cuando todos los platos activos de Cocina están listos, la mesa pasa a Terminado y se refleja en el plano y los indicadores.
 
 ## Supabase para la demo
 Ejecuta `supabase/setup.sql` en el SQL Editor del proyecto. El script crea tablas separadas para clientes, proveedores, categorías, productos, mesas, pedidos y líneas de pedido, reservas, necesidades de compra, menús semanales y ajustes. Si encuentra el estado JSONB de la versión anterior, lo migra a las nuevas tablas y elimina la tabla antigua. La aplicación carga y guarda el conjunto de datos mediante funciones transaccionales de Supabase.
+
+El estado de mesa `Terminado` se guarda en la columna de texto `encanto_tables.state`; no requiere actualizar el esquema ni volver a ejecutar el SQL.
 
 Para configurar otra copia, duplica `supabase/config.example.js` como `supabase/config.local.js` y completa la URL y la clave pública `publishable`/`anon`. El archivo local está excluido de Git.
 
 La web pública de `web_originao/` usa esa misma configuración y carga categorías, platos, descripciones y precios desde `encanto_menu_categories` y `encanto_products`; también respeta los productos desactivados y los marcados como no disponibles. Si falta la configuración o falla la conexión, muestra un aviso en lugar de sustituir la carta por datos estáticos.
 
 La web pública ofrece Español, English y Français. La interfaz y el catálogo actual tienen traducciones en `web_originao/translations.js`; si se añade un plato que aún no está traducido, se muestra su texto original de la base de datos. El idioma elegido se conserva en el navegador.
+
+La página `web_originao/reservas.html` enlaza directamente con el formulario de reservas del perfil Cliente de la aplicación (`../index.html?reservation=1`); las solicitudes aparecen en la agenda compartida de la demo.
 
 Las políticas del SQL permiten que cualquier visitante anónimo con la clave pública lea y modifique las tablas; no hay autenticación ni sincronización en tiempo real. Es solo para probar con datos ficticios. No guardes clientes reales, contraseñas ni información operativa; dos sesiones simultáneas pueden sobrescribirse entre sí.
 
