@@ -41,6 +41,39 @@ drop policy if exists contact_anon_insert on public.encanto_contact_messages;
 create policy contact_anon_insert on public.encanto_contact_messages
   for insert to anon with check (true);
 
+-- El publico no decide a que ficha pertenece un mensaje ni cuando se escribio. Sin esto, quien
+-- inserte un mensaje con el client_id de otra persona y la fecha de ahora podria hacer que
+-- encanto_public_complete_client le rellene los huecos de la ficha con su propio contacto.
+-- La web sigue mandando client_id, pero aqui se ignora y se calcula con el telefono y el
+-- correo del propio mensaje: solo vale la ficha unica que coincida con ellos.
+create or replace function public.encanto_contact_message_defaults()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_phone text := public.encanto_norm_phone(new.phone);
+  v_email text := public.encanto_norm_email(new.email);
+  v_ids text[];
+begin
+  new.created_at := now();
+  select array_agg(c.id) into v_ids
+  from public.encanto_clients as c
+  where (v_phone <> '' and public.encanto_norm_phone(c.phone) = v_phone)
+     or (v_email <> '' and public.encanto_norm_email(c.email) = v_email);
+  new.client_id := case when coalesce(cardinality(v_ids), 0) = 1 then v_ids[1] else null end;
+  return new;
+end;
+$$;
+
+revoke all on function public.encanto_contact_message_defaults() from public, anon, authenticated;
+
+drop trigger if exists contact_message_defaults on public.encanto_contact_messages;
+create trigger contact_message_defaults
+  before insert on public.encanto_contact_messages
+  for each row execute function public.encanto_contact_message_defaults();
+
 -- encanto_norm_phone y encanto_norm_email (criterios de normalización) se definen en setup.sql.
 
 -- ---------------------------------------------------------------------------------------
@@ -518,10 +551,10 @@ begin
     if not found then
       raise exception 'Menú no disponible';
     end if;
-    if jsonb_typeof(p_menus) <> 'array' or jsonb_array_length(p_menus) not between 1 and 20 then
+    if coalesce(jsonb_typeof(p_menus), '') <> 'array' or jsonb_array_length(p_menus) not between 1 and 20 then
       raise exception 'El pedido debe tener entre 1 y 20 menús';
     end if;
-  elsif jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
+  elsif coalesce(jsonb_typeof(p_items), '') <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
     raise exception 'El pedido debe tener entre 1 y 30 líneas';
   end if;
 
@@ -552,7 +585,7 @@ begin
                                      client_id, client_name, status, source)
   values (v_id, v_position, case when p_delivery then 'Domicilio' else 'Recogida' end,
           case when p_delivery then 'A domicilio' else 'Para llevar' end, p_pickup_time,
-          coalesce(p_menu_date, current_date),
+          coalesce(p_menu_date, v_today),
           v_client, v_name, 'Pendiente', 'Web');
 
   insert into public.encanto_web_order_info (order_id, phone, email, notes, delivery_address,

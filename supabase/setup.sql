@@ -244,7 +244,15 @@ begin
   delete from public.encanto_tables where true;
   delete from public.encanto_products where true;
   delete from public.encanto_suppliers where true;
-  delete from public.encanto_clients where id not like 'CLI-WEB-%';
+  -- Las fichas se actualizan en su sitio en vez de borrarlas y reinsertarlas: borrar una ficha
+  -- arrastra su direccion de entrega (on delete cascade) y deja sin enlace sus mensajes de
+  -- contacto. Solo se borran las que la aplicacion ya no tiene.
+  delete from public.encanto_clients as stored
+  where stored.id not like 'CLI-WEB-%'
+    and not exists (
+      select 1 from jsonb_array_elements(p_state->'clients') as kept(value)
+      where kept.value->>'id' = stored.id
+    );
   delete from public.encanto_menu_categories where true;
   delete from public.encanto_demo_settings where true;
 
@@ -264,7 +272,22 @@ begin
   from jsonb_array_elements(p_state->'clients')
     with ordinality as client(value, position)
   where client.value->>'id' not like 'CLI-WEB-%'
-  on conflict (id) do nothing;
+  on conflict (id) do update
+  set position = excluded.position, name = excluded.name, phone = excluded.phone,
+      email = excluded.email, birth_date = excluded.birth_date,
+      observations = excluded.observations;
+
+  -- Fichas creadas desde la web (CLI-WEB-*): se conservan y de la aplicacion se toman las
+  -- ediciones del personal. Un campo vacio en el estado NO borra el que ya hay: la web rellena
+  -- huecos de la ficha y una copia antigua de la aplicacion los dejaria en blanco al guardar.
+  update public.encanto_clients as stored
+  set name = coalesce(nullif(client.value->>'name', ''), stored.name),
+      phone = coalesce(nullif(client.value->>'phone', ''), stored.phone),
+      email = coalesce(nullif(client.value->>'email', ''), stored.email),
+      birth_date = coalesce(nullif(client.value->>'birthDate', '')::date, stored.birth_date),
+      observations = coalesce(nullif(client.value->>'observations', ''), stored.observations)
+  from jsonb_array_elements(p_state->'clients') as client(value)
+  where stored.id = client.value->>'id' and stored.id like 'CLI-WEB-%';
 
   insert into public.encanto_suppliers (
     id, position, name, category, contact, phone, email, status, last_order
