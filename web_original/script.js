@@ -338,6 +338,8 @@ const DAILY_MENU_PRICE = 14.5;
 let dailyMenuDays = null; // null = sin cargar; [] = no hay menu publicado
 let dailyMenuChoices = [];
 let orderSubmitting = false;
+// Se incrementa cada vez que se abre el pedido: distingue "el mismo pedido" de uno nuevo.
+let orderSession = 0;
 let orderErrorKey = "";
 
 function formatPrice(value) {
@@ -439,6 +441,10 @@ function buildOrderMenu() {
           }
           renderOrderSummary();
         });
+        // Al salir del campo se muestra la cantidad realmente pedida (p. ej. 99 pasa a 20).
+        input.addEventListener("change", () => {
+          input.value = String(orderQuantities.get(product.id) ?? 0);
+        });
         row.append(label, input);
         group.append(row);
       });
@@ -466,6 +472,10 @@ function buildDailyMenus() {
   }
   const day = selectedDailyDay();
   const count = Math.max(1, Math.min(20, Math.floor(Number(countInput.value) || 1)));
+  // Si el campo esta en edicion se respeta lo que se teclea; al salir se corrige (ver "change").
+  if (document.activeElement !== countInput) {
+    countInput.value = String(count);
+  }
   const previous = dailyMenuChoices;
   dailyMenuChoices = Array.from({ length: count }, (_, i) => ({ ...(previous[i] ?? {}) }));
   const courses = [["first", "order.menuFirst"], ["second", "order.menuSecond"], ["dessert", "order.menuDessert"]];
@@ -478,6 +488,8 @@ function buildDailyMenus() {
     for (const [course, labelKey] of courses) {
       const options = dailyCourseOptions(day, course);
       if (!options.length) {
+        // Ese dia no ofrece este plato: se descarta la eleccion de otro dia, o se enviaria.
+        delete choice[course];
         continue;
       }
       const field = document.createElement("div");
@@ -641,6 +653,7 @@ function openOrderDialog() {
   } else {
     orderErrorKey = "";
   }
+  orderSession += 1;
   orderQuantities.clear();
   dailyMenuChoices = [];
   orderForm.reset();
@@ -801,6 +814,7 @@ async function submitOrder(event) {
   }
 
   orderSubmitting = true;
+  const sessionAtSend = orderSession;
   renderOrderError();
   try {
     const isMenu = orderKind() === "menu";
@@ -825,8 +839,12 @@ async function submitOrder(event) {
       throw error;
     }
     const result = Array.isArray(data) ? data[0] : data;
-    closeOrderDialog();
-    orderQuantities.clear();
+    // Si la persona cerro el pedido mientras esperaba y abrio otro, no se le borra lo que
+    // lleva elegido en el nuevo: solo se limpia si es el mismo dialogo abierto al enviar.
+    if (orderDialog.open && orderSession === sessionAtSend) {
+      closeOrderDialog();
+      orderQuantities.clear();
+    }
     presentOrderResult({
       orderId: result?.order_id ?? "",
       total: Number(result?.total ?? 0),
@@ -864,6 +882,8 @@ if (orderDialog && orderOpen && orderForm) {
       applyOrderKind();
       renderOrderSummary();
     } else if (event.target.name === "menuDate" || event.target.name === "menuCount") {
+      // "change" se dispara al salir del campo: ahi ya no se esta editando y se corrige el valor.
+      event.target.blur?.();
       buildDailyMenus();
       renderOrderSummary();
     } else if (event.target.name === "phone" || event.target.name === "email") {
@@ -965,6 +985,15 @@ async function submitContact(event) {
     message: field("message"),
     language: currentLanguage,
   };
+  // Como en reservas y pedido: el telefono necesita al menos 9 cifras (minlength cuenta
+  // espacios, y normalizePhone los quita).
+  if (message.phone.length < 9) {
+    const phoneInput = contactForm.elements.namedItem("phone");
+    phoneInput.setCustomValidity(translate("order.errorPhone"));
+    phoneInput.reportValidity();
+    phoneInput.setCustomValidity("");
+    return;
+  }
 
   const client = getSupabaseClient();
   if (!client) {
@@ -1344,6 +1373,13 @@ async function loadDatabaseMenu() {
   );
   renderDatabaseMenu();
   updateMenuStatus();
+  // Si el pedido se abrio mientras la carta aun cargaba, estaba vacio y con el aviso puesto.
+  if (orderDialog?.open) {
+    orderErrorKey = "";
+    buildOrderMenu();
+    renderOrderSummary();
+    renderOrderError();
+  }
 }
 
 if (languageSelect) {
