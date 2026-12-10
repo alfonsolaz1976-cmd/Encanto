@@ -288,6 +288,14 @@ begin
           and i.created_at > now() - interval '30 minutes'
           and ((v_phone <> '' and public.encanto_norm_phone(i.phone) = v_phone)
             or (v_email <> '' and public.encanto_norm_email(i.email) = v_email)));
+    -- Si el pedido era a domicilio, su direccion pasa a la ficha (nunca se sobrescribe una
+    -- existente). Solo si el pedido acaba de quedar enlazado a esta ficha.
+    insert into public.encanto_client_addresses (client_id, street, extra, postal_code, city)
+    select v_id, i.street, i.extra, i.postal_code, i.city
+    from public.encanto_orders as o
+    join public.encanto_web_order_info as i on i.order_id = o.id
+    where o.id = p_order_id and o.client_id = v_id and i.street <> '' and i.postal_code ~ '^[0-9]{5}$'
+    on conflict on constraint encanto_client_addresses_pkey do nothing;
   end if;
   -- El público no puede leer el id del mensaje que acaba de enviar, así que se enlaza el
   -- más reciente (últimos 10 minutos) con ese mismo teléfono o correo y sin ficha.
@@ -406,6 +414,12 @@ create table if not exists public.encanto_web_order_info (
   delivery_address text not null default ''
 );
 alter table public.encanto_web_order_info add column if not exists delivery_address text not null default '';
+-- La direccion tambien desglosada, para poder pasarla a la ficha si el cliente se registra
+-- despues de hacer el pedido (en ese momento el pedido aun no tenia ficha donde guardarla).
+alter table public.encanto_web_order_info add column if not exists street text not null default '';
+alter table public.encanto_web_order_info add column if not exists extra text not null default '';
+alter table public.encanto_web_order_info add column if not exists postal_code text not null default '';
+alter table public.encanto_web_order_info add column if not exists city text not null default '';
 alter table public.encanto_web_order_info enable row level security;
 -- Sin ningún permiso para el rol anónimo: con la clave pública (que usa también la aplicación)
 -- cualquiera podría volcar los teléfonos, correos y notas de todos los pedidos. Solo la función
@@ -509,8 +523,11 @@ begin
           case when p_delivery then 'A domicilio' else 'Para llevar' end, p_pickup_time, current_date,
           v_client, v_name, 'Pendiente', 'Web');
 
-  insert into public.encanto_web_order_info (order_id, phone, email, notes, delivery_address)
-  values (v_id, v_phone, lower(v_email), '', v_address);
+  insert into public.encanto_web_order_info (order_id, phone, email, notes, delivery_address,
+                                             street, extra, postal_code, city)
+  values (v_id, v_phone, lower(v_email), '', v_address,
+          case when p_delivery then v_street else '' end, case when p_delivery then v_extra else '' end,
+          case when p_delivery then v_postal else '' end, case when p_delivery then v_city else '' end);
 
   for v_item in select value from jsonb_array_elements(p_items) loop
     v_qty := (v_item->>'quantity')::numeric;
