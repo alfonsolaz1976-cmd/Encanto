@@ -199,6 +199,10 @@ $$;
 
 revoke all on function public.encanto_fill_client(text, text, text, date) from public, anon, authenticated;
 
+-- La firma cambió (se añadió p_order_id): en PostgreSQL otra firma crea otra función y no
+-- sustituye a la anterior, así que se borra la antigua para que no queden las dos.
+drop function if exists public.encanto_public_register_client(text, text, text, date, text, text, boolean);
+
 create or replace function public.encanto_public_register_client(
   p_name text,
   p_phone text default '',
@@ -206,7 +210,8 @@ create or replace function public.encanto_public_register_client(
   p_birth_date date default null,
   p_observations text default '',
   p_reservation_id text default null,
-  p_link_contact boolean default false
+  p_link_contact boolean default false,
+  p_order_id text default null
 )
 returns text
 language plpgsql
@@ -271,6 +276,19 @@ begin
     set client_id = v_id
     where id = p_reservation_id and id like 'RSV-WEB-%' and client_id is null;
   end if;
+  -- Solo un pedido de la web, reciente y todavía sin ficha, cuyo contacto coincide con el que
+  -- se registra: nadie puede colgar un pedido ajeno de su ficha.
+  if p_order_id is not null then
+    update public.encanto_orders as o
+    set client_id = v_id
+    where o.id = p_order_id and o.id like 'WEB-%' and o.client_id is null
+      and exists (
+        select 1 from public.encanto_web_order_info as i
+        where i.order_id = o.id
+          and i.created_at > now() - interval '30 minutes'
+          and ((v_phone <> '' and public.encanto_norm_phone(i.phone) = v_phone)
+            or (v_email <> '' and public.encanto_norm_email(i.email) = v_email)));
+  end if;
   -- El público no puede leer el id del mensaje que acaba de enviar, así que se enlaza el
   -- más reciente (últimos 10 minutos) con ese mismo teléfono o correo y sin ficha.
   if p_link_contact then
@@ -292,8 +310,8 @@ begin
 end;
 $$;
 
-revoke all on function public.encanto_public_register_client(text, text, text, date, text, text, boolean) from public;
-grant execute on function public.encanto_public_register_client(text, text, text, date, text, text, boolean) to anon;
+revoke all on function public.encanto_public_register_client(text, text, text, date, text, text, boolean, text) from public;
+grant execute on function public.encanto_public_register_client(text, text, text, date, text, text, boolean, text) to anon;
 
 -- ---------------------------------------------------------------------------------------
 -- Completar la ficha de un cliente reconocido, desde la reserva o el mensaje que se acaba
@@ -347,3 +365,239 @@ $$;
 
 revoke all on function public.encanto_public_complete_client(text, boolean, text, text) from public;
 grant execute on function public.encanto_public_complete_client(text, boolean, text, text) to anon;
+
+-- ---------------------------------------------------------------------------------------
+-- Pedidos para llevar desde la web.
+--
+-- encanto_public_place_order crea un pedido "Para llevar" en estado Pendiente (el restaurante
+-- lo acepta desde la aplicación) con id WEB-nnnn, que encanto_demo_save_state conserva.
+-- El servidor valida y calcula todo: los precios salen de la carta, no del navegador; solo
+-- se admiten platos activos y no marcados como no disponibles; y hay topes de cantidad,
+-- de líneas y de pedidos recientes con el mismo contacto para que la clave pública no sirva
+-- para llenar la cocina de pedidos falsos.
+--
+-- Pedir identifica con nombre, teléfono y correo, sin contraseña: no es una verificación
+-- real (quien conozca un teléfono puede pedir con él), y por eso el pedido nace Pendiente.
+-- ---------------------------------------------------------------------------------------
+-- Direccion de entrega de los clientes. Va aparte de encanto_clients porque esa tabla la
+-- borra y reinserta encanto_demo_save_state (la aplicacion no conoce la direccion) y se
+-- perderia; aqui la clave foranea es "on delete cascade" y el guardado la deja intacta salvo
+-- que desaparezca la ficha. Sin permisos para el rol anonimo: solo la leen y escriben las
+-- funciones de este fichero (security definer).
+create table if not exists public.encanto_client_addresses (
+  client_id text primary key references public.encanto_clients(id) on delete cascade,
+  street text not null check (char_length(street) between 1 and 160),
+  extra text not null default '' check (char_length(extra) <= 80),
+  postal_code text not null check (postal_code ~ '^[0-9]{5}$'),
+  city text not null check (char_length(city) between 1 and 80),
+  updated_at timestamptz not null default now()
+);
+alter table public.encanto_client_addresses enable row level security;
+revoke all on public.encanto_client_addresses from anon, authenticated;
+
+-- Datos de los pedidos de la web que la aplicación de gestión no conoce (su esquema de
+-- pedidos no tiene notas ni contacto). El público solo puede insertar a través de la función.
+create table if not exists public.encanto_web_order_info (
+  order_id text primary key references public.encanto_orders(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  phone text not null,
+  email text not null,
+  notes text not null default '',
+  delivery_address text not null default ''
+);
+alter table public.encanto_web_order_info add column if not exists delivery_address text not null default '';
+alter table public.encanto_web_order_info enable row level security;
+-- Sin ningún permiso para el rol anónimo: con la clave pública (que usa también la aplicación)
+-- cualquiera podría volcar los teléfonos, correos y notas de todos los pedidos. Solo la función
+-- encanto_public_place_order (security definer) escribe aquí. Para ver las notas y el contacto
+-- hay que mirar esta tabla en el panel de Supabase; mostrarlos en la aplicación de gestión
+-- exige autenticación real (ver ESTADO_PROYECTO.md).
+revoke all on public.encanto_web_order_info from anon, authenticated;
+
+-- La firma cambia (sin notas, con modo de entrega y direccion): se borra la anterior para que
+-- no queden dos funciones con el mismo nombre.
+drop function if exists public.encanto_public_place_order(text, text, text, text, text, jsonb);
+
+create or replace function public.encanto_public_place_order(
+  p_name text,
+  p_phone text,
+  p_email text,
+  p_pickup_time text,
+  p_items jsonb default '[]'::jsonb,
+  p_delivery boolean default false,
+  p_street text default '',
+  p_extra text default '',
+  p_postal_code text default '',
+  p_city text default ''
+)
+returns table (order_id text, total numeric, has_unpriced boolean, client_id text, first_name text, known boolean)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_name text := btrim(coalesce(p_name, ''));
+  v_phone text := public.encanto_norm_phone(p_phone);
+  v_email text := public.encanto_norm_email(p_email);
+  v_street text := btrim(coalesce(p_street, ''));
+  v_extra text := btrim(coalesce(p_extra, ''));
+  v_postal text := btrim(coalesce(p_postal_code, ''));
+  v_city text := btrim(coalesce(p_city, ''));
+  v_address text := '';
+  v_item jsonb;
+  v_prod public.encanto_products%rowtype;
+  v_qty numeric;
+  v_lines integer := 0;
+  v_total numeric := 0;
+  v_unpriced boolean := false;
+  v_id text;
+  v_position integer;
+  v_known record;
+  v_client text;
+  v_first text;
+  v_recent integer;
+begin
+  if char_length(v_name) not between 1 and 120 then
+    raise exception 'Nombre no válido';
+  end if;
+  if length(v_phone) < 9 then
+    raise exception 'Teléfono no válido';
+  end if;
+  if position('@' in v_email) < 2 then
+    raise exception 'Correo no válido';
+  end if;
+  if p_pickup_time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then
+    raise exception 'Hora de recogida no válida';
+  end if;
+  if p_delivery then
+    if char_length(v_street) not between 1 and 160 or char_length(v_city) not between 1 and 80
+       or char_length(v_extra) > 80 or v_postal !~ '^[0-9]{5}$' then
+      raise exception 'Dirección no válida';
+    end if;
+    v_address := v_street || case when v_extra <> '' then ', ' || v_extra else '' end || ', ' || v_postal || ' ' || v_city;
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
+    raise exception 'El pedido debe tener entre 1 y 30 líneas';
+  end if;
+
+  -- Tope de pedidos recientes con el mismo teléfono o correo.
+  select count(*) into v_recent
+  from public.encanto_web_order_info as i
+  join public.encanto_orders as o on o.id = i.order_id
+  where o.status = 'Pendiente'
+    and i.created_at > now() - interval '1 day'
+    and (public.encanto_norm_phone(i.phone) = v_phone or public.encanto_norm_email(i.email) = v_email);
+  if v_recent >= 5 then
+    raise exception 'Demasiados pedidos pendientes; llama al restaurante';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('encanto_public_place_order'));
+
+  v_id := 'WEB-' || lpad((
+    coalesce((select max(substring(o.id from 5)::integer) from public.encanto_orders as o where o.id ~ '^WEB-[0-9]+$'), 0) + 1
+  )::text, 4, '0');
+  select coalesce(max(o.position), 0) + 1 into v_position from public.encanto_orders as o;
+
+  -- Cliente: se reconoce por teléfono o correo; si no hay ficha, el pedido va sin ella.
+  select f.client_id, f.first_name into v_known from public.encanto_public_find_client(v_phone, v_email) as f limit 1;
+  v_client := v_known.client_id;
+  v_first := v_known.first_name;
+
+  insert into public.encanto_orders (id, position, location, service_type, time_label, service_date,
+                                     client_id, client_name, status, source)
+  values (v_id, v_position, case when p_delivery then 'Domicilio' else 'Recogida' end,
+          case when p_delivery then 'A domicilio' else 'Para llevar' end, p_pickup_time, current_date,
+          v_client, v_name, 'Pendiente', 'Web');
+
+  insert into public.encanto_web_order_info (order_id, phone, email, notes, delivery_address)
+  values (v_id, v_phone, lower(v_email), '', v_address);
+
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    v_qty := (v_item->>'quantity')::numeric;
+    if v_qty is null or v_qty <> trunc(v_qty) or v_qty not between 1 and 20 then
+      raise exception 'Cantidad no válida';
+    end if;
+    select * into v_prod from public.encanto_products as p where p.id = v_item->>'product_id' and p.active;
+    if not found then
+      raise exception 'Plato no disponible';
+    end if;
+    if exists (select 1 from public.encanto_unavailable_menu_items as u where u.name = v_prod.name) then
+      raise exception 'Plato no disponible: %', v_prod.name;
+    end if;
+    insert into public.encanto_order_items (order_id, position, product_id, name, quantity, unit_price, station, status)
+    values (v_id, v_lines, v_prod.id, v_prod.name, v_qty, v_prod.price, 'Cocina', 'Pendiente');
+    if v_prod.price is null then
+      v_unpriced := true;
+    else
+      v_total := v_total + v_prod.price * v_qty;
+    end if;
+    v_lines := v_lines + 1;
+  end loop;
+
+  if v_client is not null then
+    perform public.encanto_fill_client(v_client, v_phone, v_email, null);
+    if p_delivery then
+      -- Solo se rellena si la ficha aun no tiene direccion: nunca se sobrescribe una existente.
+      insert into public.encanto_client_addresses (client_id, street, extra, postal_code, city)
+      values (v_client, v_street, v_extra, v_postal, v_city)
+      on conflict on constraint encanto_client_addresses_pkey do nothing;
+    end if;
+  end if;
+
+  return query select v_id, v_total, v_unpriced, v_client, v_first, v_client is not null;
+end;
+$$;
+
+revoke all on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text) from public;
+grant execute on function public.encanto_public_place_order(text, text, text, text, jsonb, boolean, text, text, text, text) to anon;
+
+-- ---------------------------------------------------------------------------------------
+-- Datos de la ficha para rellenar el formulario de pedido.
+--
+-- Con un telefono o un correo que pertenezca a UNA ficha de cliente devuelve su nombre
+-- completo, correo, telefono y direccion. RIESGO ASUMIDO EN LA DEMO: con un solo dato
+-- cualquiera con la clave publica puede ver los datos de otra persona probando telefonos.
+-- Con clientes reales hay que exigir dos datos que coincidan, o autenticacion, y limitar
+-- intentos. Solo se devuelve si la coincidencia con ficha es unica.
+-- ---------------------------------------------------------------------------------------
+create or replace function public.encanto_public_client_profile(
+  p_phone text default '',
+  p_email text default ''
+)
+returns table (client_id text, full_name text, phone text, email text,
+               street text, extra text, postal_code text, city text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_phone text := public.encanto_norm_phone(p_phone);
+  v_email text := public.encanto_norm_email(p_email);
+  v_count integer;
+begin
+  if length(v_phone) < 9 then v_phone := ''; end if;
+  if position('@' in v_email) < 2 then v_email := ''; end if;
+  if v_phone = '' and v_email = '' then
+    return;
+  end if;
+
+  select count(*) into v_count
+  from public.encanto_clients as c
+  where (v_phone <> '' and public.encanto_norm_phone(c.phone) = v_phone)
+     or (v_email <> '' and public.encanto_norm_email(c.email) = v_email);
+  if v_count <> 1 then
+    return;
+  end if;
+
+  return query
+  select c.id, c.name, c.phone, c.email,
+         coalesce(a.street, ''), coalesce(a.extra, ''), coalesce(a.postal_code, ''), coalesce(a.city, '')
+  from public.encanto_clients as c
+  left join public.encanto_client_addresses as a on a.client_id = c.id
+  where (v_phone <> '' and public.encanto_norm_phone(c.phone) = v_phone)
+     or (v_email <> '' and public.encanto_norm_email(c.email) = v_email);
+end;
+$$;
+
+revoke all on function public.encanto_public_client_profile(text, text) from public;
+grant execute on function public.encanto_public_client_profile(text, text) to anon;

@@ -148,7 +148,10 @@
                 <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="takeaway.eyebrow">Para disfrutar en casa</span></p>
                 <h3 data-i18n="takeaway.title">Comidas para llevar</h3>
                 <p class="menu-card-note" data-i18n="takeaway.description">Llámanos para consultar opciones y hacer tu pedido.</p>
-                <a class="button button--primary" href="tel:+34949094577" data-i18n-aria-label="takeaway.phoneLabel">949 094 577</a>
+                <div class="takeaway-actions">
+                  <a class="button button--primary" href="tel:+34949094577" data-i18n-aria-label="takeaway.phoneLabel">949 094 577</a>
+                  <button class="button button--secondary" id="order-open" type="button" data-i18n="takeaway.order">Hacer pedido</button>
+                </div>
               </div>
             </article>
           </div>
@@ -247,6 +250,81 @@
       </div>
       <a class="back-to-top" href="#top"><span aria-hidden="true">↑</span> <span data-i18n="footer.backToTop">Volver arriba</span></a>
     </footer>
+    <dialog class="order-dialog" id="order-dialog" aria-labelledby="order-title">
+      <form class="order-form" id="order-form" novalidate>
+        <header class="order-header">
+          <h2 id="order-title" data-i18n="order.title">Haz tu pedido para llevar</h2>
+          <button class="order-close" id="order-cancel" type="button" data-i18n-aria-label="order.close" aria-label="Cerrar">×</button>
+        </header>
+        <p class="order-intro" data-i18n="order.intro">Identifícate, elige tus platos y la hora de recogida. El restaurante revisará tu pedido y lo aceptará.</p>
+
+        <fieldset class="order-fieldset">
+          <legend data-i18n="order.who">Tus datos</legend>
+          <div class="form-field">
+            <label for="order-name" data-i18n="order.name">Nombre completo</label>
+            <input id="order-name" name="name" type="text" autocomplete="name" maxlength="120" required>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="order-phone" data-i18n="order.phone">Teléfono</label>
+              <input id="order-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="40" required>
+            </div>
+            <div class="form-field">
+              <label for="order-email" data-i18n="order.email">Correo electrónico</label>
+              <input id="order-email" name="email" type="email" autocomplete="email" maxlength="160" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="order-fieldset">
+          <legend data-i18n="order.dishes">Platos</legend>
+          <div class="order-menu" id="order-menu"></div>
+        </fieldset>
+
+        <fieldset class="order-fieldset">
+          <legend data-i18n="order.delivery">Entrega</legend>
+          <div class="order-modes" role="radiogroup" aria-labelledby="order-mode-label">
+            <span class="visually-hidden" id="order-mode-label" data-i18n="order.mode">Cómo quieres recibir tu pedido</span>
+            <label class="order-mode"><input type="radio" name="mode" value="pickup" checked> <span data-i18n="order.modePickup">Recoger en el restaurante</span></label>
+            <label class="order-mode"><input type="radio" name="mode" value="delivery"> <span data-i18n="order.modeDelivery">Llevar a casa</span></label>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="order-time" id="order-time-label" data-i18n="order.timePickup">Hora de recogida</label>
+              <select id="order-time" name="time" required></select>
+            </div>
+          </div>
+          <div class="order-address" id="order-address" hidden>
+            <div class="form-field">
+              <label for="order-street" data-i18n="order.street">Calle y número</label>
+              <input id="order-street" name="street" type="text" autocomplete="address-line1" maxlength="160">
+            </div>
+            <div class="form-field">
+              <label for="order-extra" data-i18n="order.extra">Piso, puerta u otros datos (opcional)</label>
+              <input id="order-extra" name="extra" type="text" autocomplete="address-line2" maxlength="80">
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="order-postal" data-i18n="order.postal">Código postal</label>
+                <input id="order-postal" name="postal" type="text" autocomplete="postal-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}">
+              </div>
+              <div class="form-field">
+                <label for="order-city" data-i18n="order.city">Localidad</label>
+                <input id="order-city" name="city" type="text" autocomplete="address-level2" maxlength="80">
+              </div>
+            </div>
+          </div>
+          <p class="order-prefill" id="order-prefill" role="status" aria-live="polite"></p>
+        </fieldset>
+
+        <p class="order-summary" id="order-summary" role="status" aria-live="polite"></p>
+        <p class="order-error" id="order-error" role="alert"></p>
+        <div class="order-actions">
+          <button class="button button--primary" id="order-submit" type="submit" data-i18n="order.submit">Enviar pedido</button>
+          <button class="button button--text" id="order-cancel-2" type="button" data-i18n="order.cancel">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="greeting-dialog" id="greeting-dialog" aria-labelledby="greeting-title" aria-describedby="greeting-text">
       <div class="greeting-dialog-body">
         <span class="greeting-mark" aria-hidden="true">✳</span>

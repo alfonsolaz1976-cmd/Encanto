@@ -220,12 +220,25 @@ begin
     raise exception 'Encanto demo state is missing a required collection';
   end if;
 
+  -- Las reservas y los pedidos de la web apuntan a fichas con client_id, y al borrar los
+  -- clientes de la aplicación esa referencia pasaría a nula (on delete set null). Se guardan
+  -- los enlaces y se devuelven cuando los clientes se han vuelto a insertar.
+  create temp table if not exists _web_links (kind text, id text, client_id text) on commit drop;
+  truncate _web_links;
+  insert into _web_links (kind, id, client_id)
+  select 'reservation', r.id, r.client_id from public.encanto_reservations as r
+  where r.id like 'RSV-WEB-%' and r.client_id is not null
+  union all
+  select 'order', o.id, o.client_id from public.encanto_orders as o
+  where o.id like 'WEB-%' and o.client_id is not null;
+
   delete from public.encanto_purchase_needs where true;
   -- Las reservas y fichas creadas desde la web pública (ids RSV-WEB-* y CLI-WEB-*) no
   -- vienen en el estado de la app y no se borran: así un guardado no las pierde.
   delete from public.encanto_reservations where id not like 'RSV-WEB-%';
-  delete from public.encanto_order_items where true;
-  delete from public.encanto_orders where true;
+  -- Los pedidos de la web pública (ids WEB-*) no vienen en el estado de la app: se conservan.
+  delete from public.encanto_order_items where order_id not like 'WEB-%';
+  delete from public.encanto_orders where id not like 'WEB-%';
   delete from public.encanto_weekly_menu_days where true;
   delete from public.encanto_unavailable_menu_items where true;
   delete from public.encanto_tables where true;
@@ -292,10 +305,12 @@ begin
     coalesce(order_data.value->>'clientName', ''),
     order_data.value->>'status', order_data.value->>'source'
   from jsonb_array_elements(p_state->'orders')
-    with ordinality as order_data(value, position);
+    with ordinality as order_data(value, position)
+  where order_data.value->>'id' not like 'WEB-%';
 
   for order_record in
     select value from jsonb_array_elements(p_state->'orders')
+    where value->>'id' not like 'WEB-%'
   loop
     if jsonb_typeof(order_record->'items') <> 'array' then
       raise exception 'Order % must contain an items array', order_record->>'id';
@@ -351,6 +366,33 @@ begin
   where stored.id = reservation.value->>'id'
     and stored.id like 'RSV-WEB-%'
     and reservation.value->>'status' in ('Pendiente', 'Confirmada', 'Cancelada');
+
+  -- Pedidos de la web: se conservan; de la app solo se toma el estado del pedido y el de
+  -- cada línea (aceptar, preparar, entregar), para no perder lo que haga la cocina.
+  update public.encanto_orders as stored
+  set status = order_data.value->>'status'
+  from jsonb_array_elements(p_state->'orders') as order_data(value)
+  where stored.id = order_data.value->>'id' and stored.id like 'WEB-%'
+    and coalesce(order_data.value->>'status', '') <> '';
+
+  update public.encanto_order_items as stored
+  set status = coalesce(item.value->>'status', stored.status)
+  from jsonb_array_elements(p_state->'orders') as order_data(value),
+       jsonb_array_elements(order_data.value->'items') with ordinality as item(value, ord)
+  where stored.order_id = order_data.value->>'id' and stored.order_id like 'WEB-%'
+    and stored.position = (item.ord - 1)::integer;
+
+  update public.encanto_reservations as r
+  set client_id = l.client_id
+  from _web_links as l
+  where l.kind = 'reservation' and l.id = r.id
+    and exists (select 1 from public.encanto_clients as c where c.id = l.client_id);
+
+  update public.encanto_orders as o
+  set client_id = l.client_id
+  from _web_links as l
+  where l.kind = 'order' and l.id = o.id
+    and exists (select 1 from public.encanto_clients as c where c.id = l.client_id);
 
   insert into public.encanto_purchase_needs (
     id, position, item, quantity, unit, source, detail, status,

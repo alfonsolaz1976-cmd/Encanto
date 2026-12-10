@@ -69,6 +69,13 @@ function applyLanguage(language, persist = true) {
   }
   updateBookingStatus();
   renderGreeting();
+  if (typeof orderDialog !== "undefined" && orderDialog?.open) {
+    buildOrderMenu();
+    buildPickupTimes();
+    applyOrderMode();
+    renderOrderSummary();
+    renderOrderError();
+  }
   if (menuStatus) {
     updateMenuStatus();
   }
@@ -134,6 +141,19 @@ const greetingStatus = document.querySelector("#greeting-status");
 const greetingRegister = document.querySelector("#greeting-register");
 const greetingSkip = document.querySelector("#greeting-skip");
 
+function orderResultText(order) {
+  const parts = [
+    translate(order.delivery ? "greeting.orderReceivedDelivery" : "greeting.orderReceived", {
+      id: order.orderId,
+      time: order.time,
+    }),
+    order.unpriced
+      ? translate("greeting.orderTotalUnpriced", { total: formatPrice(order.total) })
+      : translate("greeting.orderTotal", { total: formatPrice(order.total) }),
+  ];
+  return parts.join(" ");
+}
+
 function firstNameOf(fullName) {
   return String(fullName ?? "").trim().split(/\s+/)[0] || "";
 }
@@ -149,7 +169,9 @@ function renderGreeting() {
   let text;
   if (mode === "welcome") {
     title = translate("greeting.title", { name });
-    text = translate(kind === "booking" ? "greeting.booking" : "greeting.contact");
+    text = kind === "order"
+      ? orderResultText(greeting.order)
+      : translate(kind === "booking" ? "greeting.booking" : "greeting.contact");
     const added = greeting.added || {};
     if (added.phone || added.email) {
       const what = [
@@ -165,7 +187,9 @@ function renderGreeting() {
     title = knownName
       ? translate("greeting.title", { name: knownName })
       : translate("greeting.titleNew", { name });
-    text = translate(kind === "booking" ? "greeting.bookingNew" : "greeting.contactNew");
+    text = kind === "order"
+      ? `${orderResultText(greeting.order)} ${translate("greeting.orderRegister")}`
+      : translate(kind === "booking" ? "greeting.bookingNew" : "greeting.contactNew");
   }
   greetingTitle.textContent = title;
   greetingText.textContent = text;
@@ -247,6 +271,7 @@ async function registerClient() {
     p_observations: greetingNotes.value.trim(),
     p_reservation_id: context.reservationId ?? null,
     p_link_contact: context.kind === "contact",
+    p_order_id: context.orderId ?? null,
   });
   if (error) {
     throw error;
@@ -264,7 +289,11 @@ if (greetingDialog && greetingClose && greetingForm) {
   });
   greetingDialog.addEventListener("close", () => {
     // El botón de envío estaba desactivado al abrirse el diálogo: se devuelve el foco a mano.
-    const trigger = greeting?.kind === "booking" ? bookingSubmitButton : contactSubmitButton;
+    const trigger = greeting?.kind === "booking"
+      ? bookingSubmitButton
+      : greeting?.kind === "order"
+        ? document.querySelector("#order-open")
+        : contactSubmitButton;
     greeting = null;
     trigger?.focus();
   });
@@ -288,6 +317,394 @@ if (greetingDialog && greetingClose && greetingForm) {
       renderGreeting();
     }
   });
+}
+
+// ---- Pedido para llevar ---------------------------------------------------------------
+// El servidor (encanto_public_place_order) valida y calcula todo: los precios salen de la
+// carta y no de lo que mande el navegador. Aquí solo se recogen los datos y se muestra.
+const orderDialog = document.querySelector("#order-dialog");
+const orderOpen = document.querySelector("#order-open");
+const orderForm = document.querySelector("#order-form");
+const orderMenu = document.querySelector("#order-menu");
+const orderTime = document.querySelector("#order-time");
+const orderSummary = document.querySelector("#order-summary");
+const orderError = document.querySelector("#order-error");
+const orderSubmit = document.querySelector("#order-submit");
+const orderQuantities = new Map();
+let orderSubmitting = false;
+let orderErrorKey = "";
+
+function formatPrice(value) {
+  return currencyFormatters[currentLanguage].format(value);
+}
+
+function orderTotals() {
+  let total = 0;
+  let lines = 0;
+  let unpriced = false;
+  for (const category of loadedMenuCategories ?? []) {
+    for (const product of category.products) {
+      const quantity = orderQuantities.get(product.id) ?? 0;
+      if (!quantity) {
+        continue;
+      }
+      lines += 1;
+      if (Number.isFinite(Number(product.price)) && product.price !== null) {
+        total += Number(product.price) * quantity;
+      } else {
+        unpriced = true;
+      }
+    }
+  }
+  return { total, lines, unpriced };
+}
+
+function renderOrderSummary() {
+  if (!orderSummary) {
+    return;
+  }
+  const { total, lines, unpriced } = orderTotals();
+  if (!lines) {
+    orderSummary.textContent = translate("order.empty");
+    return;
+  }
+  orderSummary.textContent = `${translate("order.total")}: ${formatPrice(total)}${
+    unpriced ? ` ${translate("order.unpriced")}` : ""
+  }`;
+}
+
+function renderOrderError() {
+  if (orderError) {
+    orderError.textContent = orderErrorKey ? translate(orderErrorKey) : "";
+  }
+  if (orderSubmit) {
+    orderSubmit.disabled = orderSubmitting;
+    orderSubmit.textContent = translate(orderSubmitting ? "order.sending" : "order.submit");
+  }
+}
+
+function buildOrderMenu() {
+  if (!orderMenu || !loadedMenuCategories) {
+    return;
+  }
+  const groups = loadedMenuCategories
+    .filter((category) => category.products.length)
+    .map((category) => {
+      const group = document.createElement("fieldset");
+      group.className = "order-group";
+      const legend = document.createElement("legend");
+      legend.textContent = locales?.[currentLanguage]?.categories?.[category.name] ?? category.name;
+      group.append(legend);
+      category.products.forEach((product) => {
+        const row = document.createElement("div");
+        row.className = "order-row";
+        const label = document.createElement("label");
+        label.htmlFor = `order-qty-${product.id}`;
+        const name = document.createElement("span");
+        name.className = "order-dish";
+        name.textContent = locales?.[currentLanguage]?.dishes?.[product.name]?.name ?? product.name;
+        const price = document.createElement("span");
+        price.className = "order-price";
+        price.textContent = Number.isFinite(Number(product.price)) && product.price !== null
+          ? formatPrice(Number(product.price))
+          : translate("menu.priceToConsult");
+        label.append(name, price);
+        const input = document.createElement("input");
+        input.id = `order-qty-${product.id}`;
+        input.type = "number";
+        input.min = "0";
+        input.max = "20";
+        input.step = "1";
+        input.inputMode = "numeric";
+        input.value = String(orderQuantities.get(product.id) ?? 0);
+        input.addEventListener("input", () => {
+          const quantity = Math.max(0, Math.min(20, Math.floor(Number(input.value) || 0)));
+          if (quantity) {
+            orderQuantities.set(product.id, quantity);
+          } else {
+            orderQuantities.delete(product.id);
+          }
+          renderOrderSummary();
+        });
+        row.append(label, input);
+        group.append(row);
+      });
+      return group;
+    });
+  orderMenu.replaceChildren(...groups);
+}
+
+function buildPickupTimes() {
+  if (!orderTime) {
+    return;
+  }
+  const previous = orderTime.value;
+  const options = [];
+  // Cada 15 minutos entre las 12:00 y las 23:45; hoy solo desde 30 minutos después de ahora.
+  const now = new Date();
+  const earliest = now.getHours() * 60 + now.getMinutes() + 30;
+  for (let minutes = 12 * 60; minutes < 24 * 60; minutes += 15) {
+    if (minutes < earliest) {
+      continue;
+    }
+    const label = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    const option = document.createElement("option");
+    option.value = label;
+    option.textContent = label;
+    options.push(option);
+  }
+  if (!options.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = translate("order.noSlots");
+    options.push(option);
+  }
+  orderTime.replaceChildren(...options);
+  if (previous && [...orderTime.options].some((option) => option.value === previous)) {
+    orderTime.value = previous;
+  }
+}
+
+function openOrderDialog() {
+  if (!orderDialog || typeof orderDialog.showModal !== "function") {
+    return;
+  }
+  if (!loadedMenuCategories) {
+    orderErrorKey = "order.menuNotReady";
+  } else {
+    orderErrorKey = "";
+  }
+  orderQuantities.clear();
+  orderForm.reset();
+  lastPrefillKey = "";
+  prefillRequest += 1;
+  orderPrefill.textContent = "";
+  applyOrderMode();
+  buildOrderMenu();
+  buildPickupTimes();
+  renderOrderSummary();
+  renderOrderError();
+  orderDialog.showModal();
+}
+
+function closeOrderDialog() {
+  if (orderDialog?.open) {
+    orderDialog.close();
+  }
+}
+
+// ---- Autorrelleno desde la ficha ---------------------------------------------------------
+// Al salir del campo de teléfono o de correo, si pertenece a una ficha se cargan en el
+// formulario sus datos, incluida la dirección. Solo se rellenan los campos vacíos: nunca se
+// pisa lo que la persona ya ha escrito. Si la consulta falla, el formulario sigue igual.
+const orderPrefill = document.querySelector("#order-prefill");
+let prefillRequest = 0;
+let lastPrefillKey = "";
+
+function orderMode() {
+  return orderForm?.elements.namedItem("mode").value === "delivery" ? "delivery" : "pickup";
+}
+
+function applyOrderMode() {
+  const delivery = orderMode() === "delivery";
+  const address = document.querySelector("#order-address");
+  if (address) {
+    address.hidden = !delivery;
+  }
+  for (const name of ["street", "postal", "city"]) {
+    const input = orderForm.elements.namedItem(name);
+    input.required = delivery;
+  }
+  const label = document.querySelector("#order-time-label");
+  if (label) {
+    label.textContent = translate(delivery ? "order.timeDelivery" : "order.timePickup");
+  }
+}
+
+function fillIfEmpty(name, value) {
+  const input = orderForm.elements.namedItem(name);
+  if (input && value && !input.value.trim()) {
+    input.value = value;
+    return true;
+  }
+  return false;
+}
+
+async function prefillOrderFromClient() {
+  const phone = normalizePhone(orderForm.elements.namedItem("phone").value);
+  const email = orderForm.elements.namedItem("email").value.trim();
+  const usablePhone = phone.length >= 9 ? phone : "";
+  const usableEmail = email.includes("@") ? email : "";
+  if (!usablePhone && !usableEmail) {
+    return;
+  }
+  const key = `${usablePhone}|${usableEmail.toUpperCase()}`;
+  if (key === lastPrefillKey) {
+    return;
+  }
+  lastPrefillKey = key;
+  const client = getSupabaseClient();
+  if (!client) {
+    return;
+  }
+  const request = ++prefillRequest;
+  try {
+    const { data, error } = await client.rpc("encanto_public_client_profile", {
+      p_phone: usablePhone,
+      p_email: usableEmail,
+    });
+    if (error) {
+      throw error;
+    }
+    const profile = Array.isArray(data) ? data[0] : data;
+    // Si mientras tanto se abrió otra consulta o se cerró el diálogo, se descarta esta.
+    if (!profile || request !== prefillRequest || !orderDialog.open) {
+      return;
+    }
+    let filled = false;
+    filled = fillIfEmpty("name", profile.full_name) || filled;
+    filled = fillIfEmpty("phone", profile.phone) || filled;
+    filled = fillIfEmpty("email", profile.email) || filled;
+    const hasAddress = Boolean(profile.street && profile.postal_code && profile.city);
+    if (hasAddress) {
+      const wasHidden = orderForm.elements.namedItem("street").value.trim() === "";
+      filled = fillIfEmpty("street", profile.street) || filled;
+      filled = fillIfEmpty("extra", profile.extra) || filled;
+      filled = fillIfEmpty("postal", profile.postal_code) || filled;
+      filled = fillIfEmpty("city", profile.city) || filled;
+      orderPrefill.textContent = translate(wasHidden ? "order.prefillAddress" : "order.prefilled");
+    } else {
+      orderPrefill.textContent = filled ? translate("order.prefilled") : "";
+    }
+    renderOrderSummary();
+  } catch (error) {
+    console.warn("No se pudo cargar la ficha del cliente:", error);
+  }
+}
+
+async function submitOrder(event) {
+  event.preventDefault();
+  if (orderSubmitting) {
+    return;
+  }
+  orderErrorKey = "";
+  if (!orderForm.reportValidity()) {
+    return;
+  }
+  const field = (name) => orderForm.elements.namedItem(name).value.trim();
+  const name = field("name");
+  const phone = normalizePhone(field("phone"));
+  const email = field("email");
+  const time = field("time");
+  const delivery = orderMode() === "delivery";
+  const street = field("street");
+  const extra = field("extra");
+  const postal = field("postal");
+  const city = field("city");
+  if (delivery && (!street || !city || !/^[0-9]{5}$/.test(postal))) {
+    orderErrorKey = "order.errorAddress";
+  } else if (phone.length < 9) {
+    orderErrorKey = "order.errorPhone";
+  } else if (!time) {
+    orderErrorKey = "order.noSlots";
+  } else if (!orderTotals().lines) {
+    orderErrorKey = "order.errorEmpty";
+  }
+  if (orderErrorKey) {
+    renderOrderError();
+    return;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) {
+    orderErrorKey = "order.errorConfig";
+    renderOrderError();
+    return;
+  }
+
+  orderSubmitting = true;
+  renderOrderError();
+  try {
+    const items = [...orderQuantities].map(([product_id, quantity]) => ({ product_id, quantity }));
+    const { data, error } = await client.rpc("encanto_public_place_order", {
+      p_name: name,
+      p_phone: phone,
+      p_email: email,
+      p_pickup_time: time,
+      p_items: items,
+      p_delivery: delivery,
+      p_street: delivery ? street : "",
+      p_extra: delivery ? extra : "",
+      p_postal_code: delivery ? postal : "",
+      p_city: delivery ? city : "",
+    });
+    if (error) {
+      throw error;
+    }
+    const result = Array.isArray(data) ? data[0] : data;
+    closeOrderDialog();
+    orderQuantities.clear();
+    presentOrderResult({
+      orderId: result?.order_id ?? "",
+      total: Number(result?.total ?? 0),
+      unpriced: Boolean(result?.has_unpriced),
+      known: Boolean(result?.known),
+      firstName: result?.first_name || "",
+      time,
+      delivery,
+      context: { kind: "order", fullName: name, phone, email, orderId: result?.order_id ?? null },
+    });
+  } catch (error) {
+    console.error("No se pudo enviar el pedido:", error);
+    orderErrorKey = /Plato no disponible/i.test(String(error?.message))
+      ? "order.errorUnavailable"
+      : /Demasiados pedidos/i.test(String(error?.message))
+        ? "order.errorTooMany"
+        : "order.errorSave";
+  } finally {
+    orderSubmitting = false;
+    renderOrderError();
+  }
+}
+
+if (orderDialog && orderOpen && orderForm) {
+  orderOpen.addEventListener("click", openOrderDialog);
+  document.querySelector("#order-cancel")?.addEventListener("click", closeOrderDialog);
+  document.querySelector("#order-cancel-2")?.addEventListener("click", closeOrderDialog);
+  orderForm.addEventListener("submit", submitOrder);
+  orderForm.addEventListener("change", (event) => {
+    if (event.target.name === "mode") {
+      applyOrderMode();
+    } else if (event.target.name === "phone" || event.target.name === "email") {
+      prefillOrderFromClient();
+    }
+  });
+  orderDialog.addEventListener("close", () => orderOpen.focus());
+}
+
+
+// Resultado del pedido: usa el mismo diálogo que el saludo. Con ficha, saluda; sin ficha,
+// ofrece registrarse. En los dos casos dice que el pedido está recibido, no confirmado.
+function presentOrderResult(result) {
+  if (!greetingDialog || typeof greetingDialog.showModal !== "function") {
+    return;
+  }
+  if (result.known) {
+    greeting = { mode: "welcome", kind: "order", name: result.firstName, order: result };
+  } else {
+    greeting = {
+      mode: "register",
+      kind: "order",
+      name: firstNameOf(result.context.fullName),
+      knownName: "",
+      context: result.context,
+      order: result,
+    };
+    greetingForm.reset();
+    greetingBirth.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  renderGreeting();
+  greetingDialog.showModal();
 }
 
 const contactForm = document.querySelector("#contact-form");
@@ -698,7 +1115,7 @@ async function loadDatabaseMenu() {
       .select("name, position, notice")
       .order("position"),
     client.from("encanto_products")
-      .select("name, description, price, category, position, active")
+      .select("id, name, description, price, category, position, active")
       .eq("active", true)
       .order("position"),
     client.from("encanto_unavailable_menu_items").select("name"),
