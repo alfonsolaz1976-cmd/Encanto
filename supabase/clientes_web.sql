@@ -687,3 +687,49 @@ $$;
 
 revoke all on function public.encanto_public_client_profile(text, text) from public;
 grant execute on function public.encanto_public_client_profile(text, text) to anon;
+
+-- ---------------------------------------------------------------------------------------
+-- Pedidos de la web para la aplicacion de gestion.
+--
+-- La aplicacion usa la misma clave publica que la web y no tiene autenticacion, asi que esta
+-- funcion devuelve el contacto y la direccion de entrega de los pedidos WEB-* a cualquiera
+-- que tenga esa clave. RIESGO ASUMIDO EN LA DEMO, solo valido con datos ficticios. Con datos
+-- reales hay que exigir autenticacion antes de exponer esto. Solo los de los ultimos 60 dias.
+-- ---------------------------------------------------------------------------------------
+create or replace function public.encanto_demo_web_orders()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', o.id,
+    'where', o.location,
+    'type', o.service_type,
+    'time', o.time_label,
+    'date', o.service_date,
+    'clientId', o.client_id,
+    'clientName', o.client_name,
+    'status', o.status,
+    'source', o.source,
+    'phone', i.phone,
+    'email', i.email,
+    'address', i.delivery_address,
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'name', it.name, 'quantity', it.quantity, 'price', it.unit_price,
+        'station', it.station, 'status', it.status
+      ) order by it.position)
+      from public.encanto_order_items as it
+      where it.order_id = o.id
+    ), '[]'::jsonb)
+  ) order by o.position), '[]'::jsonb)
+  from public.encanto_orders as o
+  join public.encanto_web_order_info as i on i.order_id = o.id
+  where o.id like 'WEB-%'
+    and i.created_at > now() - interval '60 days';
+$$;
+
+revoke all on function public.encanto_demo_web_orders() from public;
+grant execute on function public.encanto_demo_web_orders() to anon;
