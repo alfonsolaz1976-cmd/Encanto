@@ -7,10 +7,9 @@ let loadedMenuCategories = null;
 let menuLoadState = "loading";
 let menuAvailableCount = 0;
 let contactStatusKey = "form.demo";
-let contactGreetingName = "";
 let contactSubmitting = false;
 let bookingStatusKey = "";
-let bookingGreetingName = "";
+let greeting = null;
 let bookingSubmitting = false;
 
 function getSavedLanguage() {
@@ -69,6 +68,7 @@ function applyLanguage(language, persist = true) {
     updateContactStatus();
   }
   updateBookingStatus();
+  renderGreeting();
   if (menuStatus) {
     updateMenuStatus();
   }
@@ -123,9 +123,150 @@ if (menuToggle && primaryNavigation) {
   });
 }
 
+const greetingDialog = document.querySelector("#greeting-dialog");
+const greetingTitle = document.querySelector("#greeting-title");
+const greetingText = document.querySelector("#greeting-text");
+const greetingClose = document.querySelector("#greeting-close");
+const greetingForm = document.querySelector("#greeting-form");
+const greetingBirth = document.querySelector("#greeting-birth");
+const greetingNotes = document.querySelector("#greeting-notes");
+const greetingStatus = document.querySelector("#greeting-status");
+const greetingRegister = document.querySelector("#greeting-register");
+const greetingSkip = document.querySelector("#greeting-skip");
+
+function firstNameOf(fullName) {
+  return String(fullName ?? "").trim().split(/\s+/)[0] || "";
+}
+
+// Diálogo modal nativo (foco atrapado, Esc para cerrar, foco devuelto al botón de envío).
+// Tres modos: "welcome" (cliente con ficha), "register" (ofrece registrarse) y "done".
+function renderGreeting() {
+  if (!greeting || !greetingDialog) {
+    return;
+  }
+  const { mode, kind, name, knownName } = greeting;
+  let title;
+  let text;
+  if (mode === "welcome") {
+    title = translate("greeting.title", { name });
+    text = translate(kind === "booking" ? "greeting.booking" : "greeting.contact");
+  } else if (mode === "done") {
+    title = translate("greeting.doneTitle", { name });
+    text = translate("greeting.doneText");
+  } else {
+    title = knownName
+      ? translate("greeting.title", { name: knownName })
+      : translate("greeting.titleNew", { name });
+    text = translate(kind === "booking" ? "greeting.bookingNew" : "greeting.contactNew");
+  }
+  greetingTitle.textContent = title;
+  greetingText.textContent = text;
+
+  const registering = mode === "register";
+  greetingForm.hidden = !registering;
+  greetingClose.hidden = registering;
+  greetingClose.textContent = translate("greeting.close");
+  greetingRegister.textContent = translate(greeting.busy ? "greeting.registering" : "greeting.register");
+  greetingRegister.disabled = Boolean(greeting.busy);
+  greetingSkip.textContent = translate("greeting.skip");
+  greetingStatus.textContent = greeting.statusKey ? translate(greeting.statusKey) : "";
+}
+
+// Devuelve true si se ha abierto el diálogo. Con cliente con ficha saluda; sin ficha
+// pregunta si quiere registrarse. Si el navegador no soporta <dialog>, no hace nada y el
+// formulario muestra su mensaje normal.
+function presentGreeting(context, known) {
+  if (!greetingDialog || typeof greetingDialog.showModal !== "function") {
+    return false;
+  }
+  if (known?.id) {
+    greeting = { mode: "welcome", kind: context.kind, name: known.firstName };
+  } else {
+    greeting = {
+      mode: "register",
+      kind: context.kind,
+      name: firstNameOf(context.fullName),
+      knownName: known?.firstName || "",
+      context,
+    };
+    greetingForm.reset();
+    greetingBirth.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10);
+  }
+  renderGreeting();
+  if (!greetingDialog.open) {
+    greetingDialog.showModal();
+  }
+  return true;
+}
+
+async function registerClient() {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase no está configurado");
+  }
+  const { context } = greeting;
+  const { error } = await client.rpc("encanto_public_register_client", {
+    p_name: context.fullName,
+    p_phone: context.phone || "",
+    p_email: context.email || "",
+    p_birth_date: greetingBirth.value || null,
+    p_observations: greetingNotes.value.trim(),
+    p_reservation_id: context.reservationId ?? null,
+    p_link_contact: context.kind === "contact",
+  });
+  if (error) {
+    throw error;
+  }
+}
+
+if (greetingDialog && greetingClose && greetingForm) {
+  greetingClose.addEventListener("click", () => greetingDialog.close());
+  greetingSkip.addEventListener("click", () => greetingDialog.close());
+  greetingDialog.addEventListener("click", (event) => {
+    // Pedir datos con un clic fuera que cierre sin querer sería molesto: solo en modo aviso.
+    if (event.target === greetingDialog && greeting?.mode !== "register") {
+      greetingDialog.close();
+    }
+  });
+  greetingDialog.addEventListener("close", () => {
+    // El botón de envío estaba desactivado al abrirse el diálogo: se devuelve el foco a mano.
+    const trigger = greeting?.kind === "booking" ? bookingSubmitButton : contactSubmitButton;
+    greeting = null;
+    trigger?.focus();
+  });
+  greetingForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!greeting || greeting.busy) {
+      return;
+    }
+    greeting.busy = true;
+    greeting.statusKey = "";
+    renderGreeting();
+    try {
+      await registerClient();
+      greeting = { ...greeting, mode: "done", busy: false, statusKey: "" };
+      renderGreeting();
+      greetingClose.focus();
+    } catch (error) {
+      console.error("No se pudo registrar al cliente:", error);
+      greeting.busy = false;
+      greeting.statusKey = "greeting.registerError";
+      renderGreeting();
+    }
+  });
+}
+
 const contactForm = document.querySelector("#contact-form");
 const contactStatus = document.querySelector("#contact-status");
 const contactSubmitButton = contactForm?.querySelector('button[type="submit"]');
+
+// Un teléfono se valida y se guarda sin ningún espacio en blanco, para no crear duplicados
+// ("600 000 101" y "600000101" son el mismo). El correo se compara en mayúsculas en Supabase.
+function normalizePhone(value) {
+  return String(value ?? "").replace(/[\s ]/g, "");
+}
 
 function getSupabaseClient() {
   const config = window.ENCANTO_SUPABASE_CONFIG;
@@ -150,7 +291,8 @@ async function findKnownClient(client, { phone = "", email = "" }) {
       throw error;
     }
     const match = Array.isArray(data) ? data[0] : data;
-    return match?.client_id ? { id: match.client_id, firstName: match.first_name || "" } : null;
+    // client_id llega vacío cuando se reconoce por una reserva o mensaje anterior.
+    return match?.first_name ? { id: match.client_id ?? null, firstName: match.first_name } : null;
   } catch (error) {
     console.warn("No se pudo comprobar si el contacto ya existe:", error);
     return null;
@@ -159,7 +301,7 @@ async function findKnownClient(client, { phone = "", email = "" }) {
 
 function updateContactStatus() {
   if (contactStatus) {
-    contactStatus.textContent = translate(contactStatusKey, { name: contactGreetingName });
+    contactStatus.textContent = translate(contactStatusKey);
   }
   if (contactSubmitButton) {
     contactSubmitButton.disabled = contactSubmitting;
@@ -174,7 +316,7 @@ async function submitContact(event) {
   const field = (name) => contactForm.elements.namedItem(name).value.trim();
   const message = {
     name: field("name"),
-    phone: field("phone"),
+    phone: normalizePhone(field("phone")),
     email: field("email"),
     message: field("message"),
     language: currentLanguage,
@@ -189,7 +331,6 @@ async function submitContact(event) {
 
   contactSubmitting = true;
   contactStatusKey = "form.submitting";
-  contactGreetingName = "";
   updateContactStatus();
   try {
     const known = await findKnownClient(client, { phone: message.phone, email: message.email });
@@ -200,8 +341,11 @@ async function submitContact(event) {
       throw error;
     }
     contactForm.reset();
-    contactGreetingName = known?.firstName || "";
-    contactStatusKey = known ? "form.successKnown" : "form.success";
+    const shown = presentGreeting(
+      { kind: "contact", fullName: message.name, phone: message.phone, email: message.email },
+      known,
+    );
+    contactStatusKey = shown ? "" : "form.success";
   } catch (error) {
     console.error("No se pudo guardar el mensaje de contacto:", error);
     contactStatusKey = "form.saveError";
@@ -222,9 +366,7 @@ const bookingDateInput = document.querySelector("#booking-date");
 
 function updateBookingStatus() {
   if (bookingStatus) {
-    bookingStatus.textContent = bookingStatusKey
-      ? translate(bookingStatusKey, { name: bookingGreetingName })
-      : "";
+    bookingStatus.textContent = bookingStatusKey ? translate(bookingStatusKey) : "";
   }
   if (bookingSubmitButton) {
     bookingSubmitButton.disabled = bookingSubmitting;
@@ -251,11 +393,13 @@ async function submitBooking(event) {
   }
 
   const nameInput = bookingForm.elements.namedItem("name");
-  const contactInput = bookingForm.elements.namedItem("contact");
+  const phoneInput = bookingForm.elements.namedItem("phone");
+  const emailInput = bookingForm.elements.namedItem("email");
   const name = nameInput.value.trim();
-  const contact = contactInput.value.trim();
-  if (!name || !contact) {
-    const invalidInput = name ? contactInput : nameInput;
+  const phone = normalizePhone(phoneInput.value);
+  const email = emailInput.value.trim();
+  if (!name || phone.length < 9) {
+    const invalidInput = name ? phoneInput : nameInput;
     invalidInput.setCustomValidity(translate("booking.requiredError"));
     invalidInput.reportValidity();
     invalidInput.setCustomValidity("");
@@ -271,13 +415,9 @@ async function submitBooking(event) {
 
   bookingSubmitting = true;
   bookingStatusKey = "";
-  bookingGreetingName = "";
   updateBookingStatus();
   try {
-    const known = await findKnownClient(
-      client,
-      contact.includes("@") ? { email: contact } : { phone: contact },
-    );
+    const known = await findKnownClient(client, { phone, email });
     const { data: lastReservation, error: positionError } = await client
       .from("encanto_reservations")
       .select("position")
@@ -293,7 +433,9 @@ async function submitBooking(event) {
       position: Number(lastReservation?.position ?? 0) + 1,
       client_id: known?.id ?? null,
       name,
-      contact,
+      phone,
+      email,
+      contact: email ? `${phone} · ${email}` : phone,
       reservation_date: bookingForm.elements.namedItem("date").value,
       reservation_time: bookingForm.elements.namedItem("time").value,
       people: Number(bookingForm.elements.namedItem("people").value),
@@ -309,8 +451,11 @@ async function submitBooking(event) {
 
     bookingForm.reset();
     setBookingDateMinimum();
-    bookingGreetingName = known?.firstName || "";
-    bookingStatusKey = known ? "booking.successKnown" : "booking.success";
+    const shown = presentGreeting(
+      { kind: "booking", fullName: name, phone, email, reservationId: reservation.id },
+      known,
+    );
+    bookingStatusKey = shown ? "" : "booking.success";
   } catch (error) {
     console.error("No se pudo guardar la solicitud de reserva:", error);
     bookingStatusKey = "booking.saveError";

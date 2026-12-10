@@ -65,9 +65,15 @@
               <input id="booking-name" name="name" type="text" autocomplete="name" maxlength="120" required>
             </div>
 
-            <div class="form-field">
-              <label for="booking-contact" data-i18n="booking.contact">Teléfono o correo electrónico</label>
-              <input id="booking-contact" name="contact" type="text" maxlength="160" data-i18n-placeholder="booking.contactPlaceholder" placeholder="Tu teléfono o correo electrónico" required>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="booking-phone" data-i18n="booking.phone">Teléfono</label>
+                <input id="booking-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="40" minlength="9" required>
+              </div>
+              <div class="form-field">
+                <label for="booking-email" data-i18n="booking.email">Correo electrónico (opcional)</label>
+                <input id="booking-email" name="email" type="email" autocomplete="email" maxlength="160">
+              </div>
             </div>
 
             <div class="form-row">
@@ -140,6 +146,25 @@
       <a class="back-to-top" href="#top"><span aria-hidden="true">↑</span> <span data-i18n="footer.backToTop">Volver arriba</span></a>
     </footer>
 
+    <dialog class="greeting-dialog" id="greeting-dialog" aria-labelledby="greeting-title" aria-describedby="greeting-text">
+      <div class="greeting-dialog-body">
+        <span class="greeting-mark" aria-hidden="true">✳</span>
+        <h2 id="greeting-title"></h2>
+        <p id="greeting-text"></p>
+        <form class="greeting-form" id="greeting-form" hidden>
+          <label for="greeting-birth" data-i18n="greeting.birth">Fecha de cumpleaños (opcional)</label>
+          <input id="greeting-birth" name="birth" type="date" autocomplete="bday">
+          <label for="greeting-notes" data-i18n="greeting.notes">Observaciones (opcional)</label>
+          <textarea id="greeting-notes" name="notes" rows="3" maxlength="500" data-i18n-placeholder="greeting.notesPlaceholder"></textarea>
+          <p class="greeting-status" id="greeting-status" role="status" aria-live="polite"></p>
+          <div class="greeting-actions">
+            <button class="button button--primary" id="greeting-register" type="submit"></button>
+            <button class="button button--text" id="greeting-skip" type="button"></button>
+          </div>
+        </form>
+        <button class="button button--primary" id="greeting-close" type="button"></button>
+      </div>
+    </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase/config.local.js"></script>
     <script src="./translations.js" defer></script>

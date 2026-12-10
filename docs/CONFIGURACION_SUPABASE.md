@@ -29,7 +29,7 @@ Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescri
 
 ### Reconocer a un cliente desde la web
 
-Al enviar una reserva o un mensaje de contacto, la web llama a `encanto_public_find_client` con el teléfono o el correo. Si coincide **un único** cliente, saluda por su nombre de pila y la reserva queda enlazada a su ficha. Si no hay coincidencia, o hay varias, no saluda por el nombre y todo se guarda igualmente. El teléfono se compara por sus últimas 9 cifras, y el correo sin distinguir mayúsculas.
+Al enviar una reserva o un mensaje de contacto, la web llama a `encanto_public_find_client` con el teléfono o el correo. Si coincide **un único** cliente, saluda por su nombre de pila y la reserva queda enlazada a su ficha. Si no hay coincidencia, o hay varias, no saluda por el nombre y todo se guarda igualmente. La reserva guarda el teléfono (obligatorio) y el correo (opcional) en columnas separadas, `phone` y `email`, y sigue rellenando `contact` con «teléfono · correo» porque la aplicación de gestión lo lee. Las reservas anteriores se reparten solas al ejecutar `clientes_web.sql`. Para evitar duplicados, del teléfono se eliminan todos los espacios en blanco antes de compararlo (`600 000 101` y `600000101` son el mismo), y el correo se compara en mayúsculas. La web guarda el teléfono ya sin espacios. Un prefijo distinto (`+34600000101` frente a `600000101`) cuenta como otro teléfono.
 
 La función solo devuelve el id y el nombre de pila, nunca una lista, y la web no lee la tabla de clientes. Aun así, con la clave pública cualquiera puede comprobar si un teléfono o correo concreto es de un cliente. Con datos reales habría que limitar los intentos y no revelar el nombre hasta confirmar el contacto por otra vía.
 

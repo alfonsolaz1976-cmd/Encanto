@@ -87,6 +87,11 @@ create table if not exists public.encanto_reservations (
   notes text not null default ''
 );
 
+-- Teléfono y correo de la reserva por separado (la web los rellena; `contact` sigue siendo
+-- lo que lee la aplicación de gestión). Las reservas anteriores se reparten en clientes_web.sql.
+alter table public.encanto_reservations add column if not exists phone text not null default '';
+alter table public.encanto_reservations add column if not exists email text not null default '';
+
 create table if not exists public.encanto_purchase_needs (
   id text primary key,
   position integer not null,
@@ -158,6 +163,34 @@ begin
 end;
 $$;
 
+-- Criterios de normalización de teléfono y correo, en un solo sitio para que todas las
+-- comparaciones coincidan (los usan save_state y clientes_web.sql). Son internas.
+create or replace function public.encanto_norm_phone(p_value text)
+returns text
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select translate(coalesce(p_value, ''), ' ' || chr(9) || chr(10) || chr(13) || chr(160), '');
+$$;
+
+create or replace function public.encanto_norm_email(p_value text)
+returns text
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select upper(btrim(coalesce(p_value, '')));
+$$;
+
+-- Solo transforman un texto y no tocan datos. save_state se ejecuta con los permisos de quien
+-- lo llama (security invoker), así que el rol anónimo tiene que poder usarlas; si no, el
+-- guardado de la aplicación falla con "permission denied for function encanto_norm_phone".
+revoke all on function public.encanto_norm_phone(text) from public;
+revoke all on function public.encanto_norm_email(text) from public;
+grant execute on function public.encanto_norm_phone(text) to anon;
+grant execute on function public.encanto_norm_email(text) to anon;
+
 create or replace function public.encanto_demo_save_state(p_state jsonb)
 returns void
 language plpgsql
@@ -188,7 +221,9 @@ begin
   end if;
 
   delete from public.encanto_purchase_needs where true;
-  delete from public.encanto_reservations where true;
+  -- Las reservas y fichas creadas desde la web pública (ids RSV-WEB-* y CLI-WEB-*) no
+  -- vienen en el estado de la app y no se borran: así un guardado no las pierde.
+  delete from public.encanto_reservations where id not like 'RSV-WEB-%';
   delete from public.encanto_order_items where true;
   delete from public.encanto_orders where true;
   delete from public.encanto_weekly_menu_days where true;
@@ -196,7 +231,7 @@ begin
   delete from public.encanto_tables where true;
   delete from public.encanto_products where true;
   delete from public.encanto_suppliers where true;
-  delete from public.encanto_clients where true;
+  delete from public.encanto_clients where id not like 'CLI-WEB-%';
   delete from public.encanto_menu_categories where true;
   delete from public.encanto_demo_settings where true;
 
@@ -214,7 +249,9 @@ begin
     nullif(client.value->>'birthDate', '')::date,
     coalesce(client.value->>'observations', '')
   from jsonb_array_elements(p_state->'clients')
-    with ordinality as client(value, position);
+    with ordinality as client(value, position)
+  where client.value->>'id' not like 'CLI-WEB-%'
+  on conflict (id) do nothing;
 
   insert into public.encanto_suppliers (
     id, position, name, category, contact, phone, email, status, last_order
@@ -285,17 +322,35 @@ begin
     end loop;
   end loop;
 
+  -- phone y email se derivan de `contact` (la app solo conoce ese campo): una "@" indica
+  -- un correo y, si no, un teléfono sin espacios.
   insert into public.encanto_reservations (
-    id, position, client_id, name, contact, reservation_date, reservation_time,
+    id, position, client_id, name, contact, phone, email, reservation_date, reservation_time,
     people, status, notes
   )
   select reservation.value->>'id', reservation.position::integer,
     nullif(reservation.value->>'clientId', ''), reservation.value->>'name',
-    reservation.value->>'contact', (reservation.value->>'date')::date,
+    reservation.value->>'contact',
+    case when position('@' in coalesce(reservation.value->>'contact', '')) = 0
+      then public.encanto_norm_phone(reservation.value->>'contact') else '' end,
+    case when position('@' in coalesce(reservation.value->>'contact', '')) > 0
+      then btrim(reservation.value->>'contact') else '' end,
+    (reservation.value->>'date')::date,
     reservation.value->>'time', (reservation.value->>'people')::integer,
     reservation.value->>'status', coalesce(reservation.value->>'notes', '')
   from jsonb_array_elements(p_state->'reservations')
-    with ordinality as reservation(value, position);
+    with ordinality as reservation(value, position)
+  where reservation.value->>'id' not like 'RSV-WEB-%';
+
+  -- Las reservas web se conservan; de la app solo se toma lo que allí se puede cambiar
+  -- (el estado de la reserva y las notas), para no perder una confirmación o cancelación.
+  update public.encanto_reservations as stored
+  set status = reservation.value->>'status',
+      notes = coalesce(reservation.value->>'notes', '')
+  from jsonb_array_elements(p_state->'reservations') as reservation(value)
+  where stored.id = reservation.value->>'id'
+    and stored.id like 'RSV-WEB-%'
+    and reservation.value->>'status' in ('Pendiente', 'Confirmada', 'Cancelada');
 
   insert into public.encanto_purchase_needs (
     id, position, item, quantity, unit, source, detail, status,
