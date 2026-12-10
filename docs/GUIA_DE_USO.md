@@ -24,7 +24,7 @@ Los pedidos y las reservas no se envían al restaurante como operaciones reales 
 - Cambia el estado de cada plato de forma independiente.
 - Los estados incluyen pendiente, aceptado, en preparación y listo.
 - Rechazar un plato por falta de existencias requiere un proveedor activo; la demo marca el producto como no disponible y crea una necesidad de compra.
-- En **Menú semanal**, introduce hasta tres opciones de primeros, segundos y postres para cada día y guarda la semana.
+- En **Menú semanal**, introduce hasta tres opciones de primeros, segundos y postres para cada día y guarda la semana. Lo que publiques ahí es lo que el cliente puede elegir en «Menú del día» al hacer un pedido en la web. Si has cargado menús por fuera de la aplicación, recárgala antes de guardar, o se borrarán.
 
 ## Barra
 
@@ -42,7 +42,22 @@ Los pedidos y las reservas no se envían al restaurante como operaciones reales 
 
 ## Web pública
 
-En `web_original/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. En `reservas.html`, completa nombre, teléfono o correo, fecha, hora y comensales para enviar una solicitud a Supabase. Administración la verá en **Agenda de reservas** con estado `Pendiente`; debe revisarla y confirmarla. Si la app ya estaba abierta, vuelve a ella para que actualice las nuevas solicitudes. El formulario de contacto es de muestra y no envía datos.
+En `web_original/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. En `reservas.html`, completa nombre, teléfono (obligatorio), correo (opcional), fecha, hora y comensales para enviar una solicitud a Supabase. Administración la verá en **Agenda de reservas** con estado `Pendiente`; debe revisarla y confirmarla. Si la app ya estaba abierta, vuelve a ella para que actualice las nuevas solicitudes. El formulario de contacto guarda el mensaje en Supabase, pero no lo envía por email ni lo muestra la aplicación.
+
+Si el teléfono o el correo pertenecen a una ficha, la web saluda por el nombre y completa en la ficha los datos que faltan; si no, ofrece registrarse.
+
+### Hacer un pedido
+
+En «Comidas para llevar», **Hacer pedido** abre el formulario. Escribe nombre, teléfono y correo (si ya hay ficha, se rellenan solos el nombre y la dirección al salir de esos campos). En «Platos» elige **Carta** o **Menú del día**:
+
+- **Carta:** cantidad de cada plato, de 0 a 20.
+- **Menú del día:** el día (solo los que tienen menú publicado), cuántos menús y, para cada uno, primero, segundo y postre. Son 14,50 € por menú. Si no hay menús publicados, la opción aparece desactivada.
+
+Después elige recoger en el restaurante (con la hora) o llevar a casa (con la dirección). El pedido llega como **Pendiente**: el restaurante lo revisa y lo acepta.
+
+### Ver los pedidos web en la aplicación
+
+Los pedidos de la web (`WEB-nnnn`) aparecen en la tabla de pedidos y en Cocina, con la marca **Web**, el nombre, el teléfono, el correo y, si es a domicilio, la dirección de entrega. Entran al abrir la aplicación y al volver a su pestaña, con un aviso. Cambiar el estado de sus platos funciona como en cualquier otro pedido y no se pierde al volver a la pestaña.
 
 ## Datos de prueba
 

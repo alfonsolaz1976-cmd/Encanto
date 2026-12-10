@@ -23,7 +23,7 @@ Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescri
 1. Crea un proyecto Supabase separado para pruebas.
 2. Revisa `supabase/setup.sql` antes de ejecutarlo en el SQL Editor del proyecto.
 3. Ejecuta el script para crear las tablas, las políticas demo y las funciones de carga/guardado.
-4. Ejecuta después `supabase/clientes_web.sql`. Crea las tablas de los mensajes de contacto, de las direcciones de los clientes y de los datos de los pedidos web, y las funciones con las que la web reconoce a un cliente, lo registra, completa su ficha, rellena el formulario de pedido y crea el pedido. Sin él, el contacto y los pedidos no se guardan y la web no saluda por el nombre. Cada vez que cambies `setup.sql` o `clientes_web.sql`, ejecuta los dos en ese orden.
+4. Ejecuta después `supabase/clientes_web.sql`. Crea las tablas de los mensajes de contacto, de las direcciones de los clientes y de los datos de los pedidos web, y las funciones con las que la web reconoce a un cliente, lo registra, completa su ficha, rellena el formulario de pedido y crea el pedido (de carta o de menú del día), además de la que entrega los pedidos web a la aplicación de gestión. Sin él, el contacto y los pedidos no se guardan y la web no saluda por el nombre. Cada vez que cambies `setup.sql` o `clientes_web.sql`, ejecuta los dos en ese orden.
 5. Configura `supabase/config.local.js` con la URL y la clave pública de ese proyecto.
 6. Sirve el repositorio por HTTP y abre la aplicación. Si la función de carga no encuentra estado compartido, la aplicación inicializa el estado de demostración.
 
@@ -38,10 +38,21 @@ La función solo devuelve el id y el nombre de pila, nunca una lista, y la web n
 El botón «Hacer pedido» llama a `encanto_public_place_order`, que valida y calcula todo en el servidor (los precios salen de la carta, no del navegador) y crea un pedido `WEB-nnnn` en estado Pendiente, de tipo «Para llevar» o «A domicilio». Antes, al salir del teléfono o del correo, el formulario llama a `encanto_public_client_profile` para rellenar los campos vacíos con la ficha.
 
 - **`encanto_client_addresses`**: la dirección de entrega de cada cliente. Va aparte de `encanto_clients` porque `encanto_demo_save_state` borra y reinserta esa tabla y la aplicación no conoce la dirección.
-- **`encanto_web_order_info`**: el teléfono, el correo y la dirección de entrega de cada pedido. La aplicación de gestión no los muestra, así que quien reparta tiene que consultar esta tabla en el panel de Supabase.
+- **`encanto_web_order_info`**: el teléfono, el correo y la dirección de entrega de cada pedido (también desglosada en `street`, `extra`, `postal_code` y `city`, para poder pasarla a la ficha si el cliente se registra después de pedir). La lee la función `encanto_demo_web_orders()`, que es la que usa la aplicación de gestión para mostrar el contacto.
 - Las dos tablas están cerradas al rol anónimo: solo las leen y escriben las funciones.
+- **Si el cliente no tenía ficha** y se registra en el popup después de hacer el pedido, `encanto_public_register_client` copia la dirección del pedido a `encanto_client_addresses`, sin sobrescribir una que ya exista. La toma del pedido guardado en el servidor y solo si el pedido se acaba de enlazar a esa ficha.
 - **Riesgo asumido en la demo:** `encanto_public_client_profile` devuelve el nombre completo, el correo y la dirección con un solo dato. Con clientes reales habría que exigir dos datos que coincidan, o autenticación, y limitar intentos.
 - Si cambia la firma de una función, hay que borrar la anterior (`drop function`): en PostgreSQL otra firma crea otra función y las dos quedarían a la vez. `clientes_web.sql` ya lo hace.
+
+### Menú del día en el pedido
+
+`encanto_public_place_order` admite también `p_menu_date` y `p_menus` (una lista `[{first, second, dessert}]`, un elemento por menú). Con fecha, el pedido es de menús y se ignora la lista de platos de la carta. El servidor comprueba que la fecha esté entre hoy y 14 días, que exista menú ese día en `encanto_weekly_menu_days`, y que cada plato elegido sea de ese día y no figure en `encanto_unavailable_menu_items`. El precio fijo es la constante `v_menu_price` de la función (14,50 €), y no se acepta ninguno del navegador. Cada menú queda como una línea del pedido, con `product_id` nulo. La web lee `encanto_weekly_menu_days` con la clave pública, igual que la aplicación de gestión; no hace falta abrir ningún permiso nuevo.
+
+Para que haya menús que pedir, hay que publicarlos: desde Cocina → «Menú semanal» en la aplicación, o insertando filas en `encanto_weekly_menu_days` (`week_start` es el lunes de esa semana). **Antes de guardar desde la aplicación hay que recargarla** si se han insertado filas por fuera: al guardar, `encanto_demo_save_state` borra y reescribe esa tabla con lo que la aplicación tiene en memoria.
+
+### Pedidos web en la aplicación de gestión
+
+`encanto_demo_web_orders()` devuelve, como JSON, los pedidos `WEB-*` de los últimos 60 días con su teléfono, correo, dirección de entrega y líneas. La aplicación la llama al abrirse y al volver a la pestaña, incorpora los pedidos que no conocía y a los que ya conocía solo les completa el contacto y la dirección, sin tocar el estado que les dio el personal. **Riesgo asumido en la demo:** la función es `security definer` y ejecutable por el rol anónimo, así que cualquiera con la clave pública puede leer el contacto y la dirección de esos pedidos. Con datos reales hay que exigir autenticación antes de exponerla. Si no se ha ejecutado `clientes_web.sql`, la aplicación sigue funcionando sin pedidos web y lo dice en la consola.
 
 El script incluye una migración desde la antigua tabla `encanto_demo_state` y, tras migrar, elimina esa tabla. Antes de volver a ejecutar el SQL en una base con datos, revisa el script y realiza una copia de seguridad.
 

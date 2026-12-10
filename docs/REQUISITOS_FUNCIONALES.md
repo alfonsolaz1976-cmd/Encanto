@@ -9,13 +9,16 @@ Este documento describe el alcance real de la demo y separa las funciones implem
 - La web pública presenta el restaurante, la carta y los datos de contacto.
 - La carta se consulta desde Supabase y excluye productos desactivados o marcados como no disponibles.
 - La interfaz ofrece Español, Inglés y Francés.
-- La página de reservas lleva al formulario de la aplicación de gestión.
-- El formulario de contacto no transmite ni almacena mensajes.
+- La página de reservas crea una solicitud pendiente en la agenda de la aplicación de gestión.
+- El formulario de contacto guarda el mensaje en la base de demostración; no envía email ni avisa al restaurante.
+- La web reconoce al cliente por teléfono o correo al reservar, contactar o pedir: saluda, completa los datos que faltan de su ficha u ofrece registrarse.
+- **Pedido para llevar:** el cliente se identifica con nombre, teléfono y correo, elige entre la carta y el menú del día (precio fijo de 14,50 € con primero, segundo y postre), recoger o llevar a casa, y envía el pedido. Nace «Pendiente» y lo valida y valora el servidor.
 
 ### Pedidos y servicio
 
 - El perfil Cliente permite construir pedidos de demostración y elegir mesa/QR, recogida o domicilio.
 - Los pedidos quedan registrados en el estado compartido de la demo; no se reciben como pedidos reales.
+- Los pedidos que llegan de la web se muestran en la aplicación de gestión, marcados como «Web» y con el contacto y la dirección de entrega.
 - Las líneas de un pedido se asignan a Cocina o Barra y tienen estados independientes.
 - Mesa puede añadir productos de carta a una comanda y actualizar su ocupación.
 - Cocina puede actualizar platos y Barra puede actualizar bebidas o añadir peticiones manuales.
@@ -28,7 +31,7 @@ Este documento describe el alcance real de la demo y separa las funciones implem
 - Cocina puede generar una necesidad al rechazar un plato por falta de existencias, siempre que haya un proveedor activo.
 - Administración puede configurar categorías y productos, disponibilidad y precios.
 - Clientes y pedidos pueden vincularse en la demo; WhatsApp y correo solo abren borradores para revisión manual.
-- Cocina puede guardar un menú semanal con tres opciones de primeros, segundos y postres por día.
+- Cocina puede guardar un menú semanal con tres opciones de primeros, segundos y postres por día. Ese menú es el que el cliente puede pedir desde la web como «Menú del día».
 
 ## 2. Funciones simuladas o parciales
 
@@ -38,6 +41,8 @@ Este documento describe el alcance real de la demo y separa las funciones implem
 - Las solicitudes de reserva no verifican aforo ni asignan automáticamente mesa o turno.
 - La lista de necesidades de compra no genera órdenes de compra reales ni descuenta inventario.
 - Los formularios de comunicación no envían email, WhatsApp ni notificaciones.
+- La aplicación de gestión no muestra los mensajes de contacto ni las fichas creadas desde la web.
+- El contacto y la dirección de los pedidos web se muestran con la clave pública, sin autenticación: es un riesgo asumido solo para la demo.
 - Los cambios se guardan en una única instantánea compartida; no hay sincronización en tiempo real ni resolución de conflictos entre sesiones.
 
 ## 3. Requisitos pendientes para producción
