@@ -42,8 +42,8 @@ Los pedidos y las reservas no se envían al restaurante como operaciones reales 
 
 ## Web pública
 
-En `web_originao/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. `reservas.html` enlaza al formulario de reserva de la aplicación. El formulario de contacto es de muestra y no envía datos.
+En `web_originao/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. En `reservas.html`, completa nombre, teléfono o correo, fecha, hora y comensales para enviar una solicitud a Supabase. Administración la verá en **Agenda de reservas** con estado `Pendiente`; debe revisarla y confirmarla. Si la app ya estaba abierta, vuelve a ella para que actualice las nuevas solicitudes. El formulario de contacto es de muestra y no envía datos.
 
 ## Datos de prueba
 
-Los cambios realizados en la aplicación se guardan en Supabase y son compartidos por las sesiones conectadas. Usa únicamente información ficticia. Las sesiones concurrentes pueden sobrescribir cambios de otras personas.
+Los cambios realizados en la aplicación y las solicitudes del formulario público se guardan en Supabase y son compartidos por las sesiones conectadas. Usa únicamente información ficticia. No hay sincronización en tiempo real para los demás cambios operativos.

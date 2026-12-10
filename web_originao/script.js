@@ -7,6 +7,8 @@ let loadedMenuCategories = null;
 let menuLoadState = "loading";
 let menuAvailableCount = 0;
 let contactFormSubmitted = false;
+let bookingStatusKey = "";
+let bookingSubmitting = false;
 
 function getSavedLanguage() {
   try {
@@ -41,6 +43,9 @@ function applyLanguage(language, persist = true) {
   document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
     element.setAttribute("aria-label", translate(element.dataset.i18nAriaLabel));
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+    element.placeholder = translate(element.dataset.i18nPlaceholder);
+  });
 
   if (languageSelect) {
     languageSelect.value = currentLanguage;
@@ -62,6 +67,7 @@ function applyLanguage(language, persist = true) {
       contactFormSubmitted ? "form.submitted" : "form.demo",
     );
   }
+  updateBookingStatus();
   if (menuStatus) {
     updateMenuStatus();
   }
@@ -125,6 +131,110 @@ if (contactForm && contactStatus) {
     contactFormSubmitted = true;
     contactStatus.textContent = translate("form.submitted");
   });
+}
+
+const bookingForm = document.querySelector("#booking-form");
+const bookingStatus = document.querySelector("#booking-status");
+const bookingSubmitButton = bookingForm?.querySelector('button[type="submit"]');
+const bookingDateInput = document.querySelector("#booking-date");
+
+function updateBookingStatus() {
+  if (bookingStatus) {
+    bookingStatus.textContent = bookingStatusKey ? translate(bookingStatusKey) : "";
+  }
+  if (bookingSubmitButton) {
+    bookingSubmitButton.disabled = bookingSubmitting;
+    bookingSubmitButton.textContent = translate(
+      bookingSubmitting ? "booking.submitting" : "booking.submit",
+    );
+  }
+}
+
+function setBookingDateMinimum() {
+  if (!bookingDateInput) {
+    return;
+  }
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  bookingDateInput.min = now.toISOString().slice(0, 10);
+}
+
+async function submitBooking(event) {
+  event.preventDefault();
+  setBookingDateMinimum();
+  if (!bookingForm.reportValidity()) {
+    return;
+  }
+
+  const nameInput = bookingForm.elements.namedItem("name");
+  const contactInput = bookingForm.elements.namedItem("contact");
+  const name = nameInput.value.trim();
+  const contact = contactInput.value.trim();
+  if (!name || !contact) {
+    const invalidInput = name ? contactInput : nameInput;
+    invalidInput.setCustomValidity(translate("booking.requiredError"));
+    invalidInput.reportValidity();
+    invalidInput.setCustomValidity("");
+    return;
+  }
+
+  const config = window.ENCANTO_SUPABASE_CONFIG;
+  if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) {
+    bookingStatusKey = "booking.configError";
+    updateBookingStatus();
+    return;
+  }
+
+  bookingSubmitting = true;
+  bookingStatusKey = "";
+  updateBookingStatus();
+  try {
+    const client = window.supabase.createClient(config.url, config.publishableKey, {
+      auth: { persistSession: false },
+    });
+    const { data: lastReservation, error: positionError } = await client
+      .from("encanto_reservations")
+      .select("position")
+      .order("position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (positionError) {
+      throw positionError;
+    }
+
+    const reservation = {
+      id: `RSV-WEB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      position: Number(lastReservation?.position ?? 0) + 1,
+      name,
+      contact,
+      reservation_date: bookingForm.elements.namedItem("date").value,
+      reservation_time: bookingForm.elements.namedItem("time").value,
+      people: Number(bookingForm.elements.namedItem("people").value),
+      status: "Pendiente",
+      notes: bookingForm.elements.namedItem("notes").value.trim(),
+    };
+    const { error: insertError } = await client
+      .from("encanto_reservations")
+      .insert(reservation);
+    if (insertError) {
+      throw insertError;
+    }
+
+    bookingForm.reset();
+    setBookingDateMinimum();
+    bookingStatusKey = "booking.success";
+  } catch (error) {
+    console.error("No se pudo guardar la solicitud de reserva:", error);
+    bookingStatusKey = "booking.saveError";
+  } finally {
+    bookingSubmitting = false;
+    updateBookingStatus();
+  }
+}
+
+if (bookingForm && bookingStatus && bookingSubmitButton) {
+  setBookingDateMinimum();
+  bookingForm.addEventListener("submit", submitBooking);
 }
 
 const menuGrid = document.querySelector("#menu-card-grid");

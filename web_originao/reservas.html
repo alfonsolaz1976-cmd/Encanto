@@ -54,18 +54,57 @@
         <div class="booking-card">
           <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="booking.eyebrow">Reservas · Encanto del Norte</span></p>
           <h1 id="booking-title" data-i18n="booking.title">Reserva tu mesa</h1>
-          <p class="booking-description" data-i18n="booking.description">Completa tu solicitud desde nuestra app. La reserva se añadirá a la agenda del restaurante.</p>
+          <p class="booking-description" data-i18n="booking.description">Completa el formulario para enviar una solicitud a la agenda del restaurante. Quedará pendiente de confirmación.</p>
 
-          <ol class="booking-steps">
-            <li><span class="booking-step-number" aria-hidden="true">01</span><span data-i18n="booking.stepOne">Abre el formulario de reservas en la app.</span></li>
-            <li><span class="booking-step-number" aria-hidden="true">02</span><span data-i18n="booking.stepTwo">Elige fecha, hora y número de personas.</span></li>
-            <li><span class="booking-step-number" aria-hidden="true">03</span><span data-i18n="booking.stepThree">Envía la solicitud y el equipo podrá verla en la agenda.</span></li>
-          </ol>
+          <form class="booking-form" id="booking-form">
+            <div class="form-field">
+              <label for="booking-name" data-i18n="booking.name">Nombre completo</label>
+              <input id="booking-name" name="name" type="text" autocomplete="name" maxlength="120" required>
+            </div>
 
-          <a class="button button--primary booking-app-link" href="../index.html?reservation=1">
-            <span data-i18n="booking.openApp">Continuar en la app de reservas</span>
-            <span aria-hidden="true">↗</span>
-          </a>
+            <div class="form-field">
+              <label for="booking-contact" data-i18n="booking.contact">Teléfono o correo electrónico</label>
+              <input id="booking-contact" name="contact" type="text" maxlength="160" data-i18n-placeholder="booking.contactPlaceholder" placeholder="Tu teléfono o correo electrónico" required>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="booking-date" data-i18n="booking.date">Fecha</label>
+                <input id="booking-date" name="date" type="date" required>
+              </div>
+              <div class="form-field">
+                <label for="booking-time" data-i18n="booking.time">Hora</label>
+                <select id="booking-time" name="time" required>
+                  <option value="13:30">13:30</option>
+                  <option value="14:00">14:00</option>
+                  <option value="14:30">14:30</option>
+                  <option value="21:00">21:00</option>
+                  <option value="21:30">21:30</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="booking-people" data-i18n="booking.people">Número de personas</label>
+              <select id="booking-people" name="people" required>
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="booking-notes" data-i18n="booking.notes">Observaciones (opcional)</label>
+              <textarea id="booking-notes" name="notes" rows="3" maxlength="500"></textarea>
+            </div>
+
+            <p class="booking-demo-note" data-i18n="booking.demoNote">La solicitud se guarda en la agenda de demostración como pendiente; no es una confirmación automática.</p>
+            <p class="booking-status" id="booking-status" role="status" aria-live="polite"></p>
+            <button class="button button--primary form-submit" type="submit" data-i18n="booking.submit">Enviar solicitud de reserva</button>
+          </form>
 
           <p class="booking-call">
             <span data-i18n="booking.call">¿Prefieres llamar? Contacta con el restaurante.</span>
@@ -76,6 +115,8 @@
       </section>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../supabase/config.local.js"></script>
     <script src="./translations.js" defer></script>
     <script src="./script.js" defer></script>
   </body>

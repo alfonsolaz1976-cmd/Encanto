@@ -861,7 +861,8 @@ main {
 }
 
 .form-field input,
-.form-field textarea {
+.form-field textarea,
+.form-field select {
   width: 100%;
   min-height: 2.9rem;
   padding: 0.7rem 0.85rem;
@@ -879,7 +880,8 @@ main {
 }
 
 .form-field input:focus,
-.form-field textarea:focus {
+.form-field textarea:focus,
+.form-field select:focus {
   border-color: var(--color-green);
   outline: 3px solid rgb(39 76 60 / 14%);
 }
@@ -917,6 +919,33 @@ main {
   justify-self: start;
   cursor: pointer;
   font-family: inherit;
+}
+
+.booking-form {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 2rem;
+}
+
+.booking-form .form-row {
+  align-items: start;
+}
+
+.booking-demo-note,
+.booking-status {
+  margin: 0;
+  color: #68746d;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.booking-status:empty {
+  display: none;
+}
+
+.booking-form button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 @media (max-width: 42rem) {

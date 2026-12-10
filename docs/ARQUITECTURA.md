@@ -19,7 +19,7 @@ Encanto es actualmente un prototipo estático para un único restaurante. Esta d
 - Sitio estático responsive con portada, sección informativa, carta y contacto.
 - Español, Inglés y Francés se aplican en el navegador; la preferencia de idioma se guarda en `localStorage`.
 - La carta pública consulta directamente las tablas de categorías, productos y productos no disponibles.
-- La página de reservas enlaza al formulario de demostración del perfil Cliente de la aplicación.
+- `reservas.html` inserta solicitudes en `encanto_reservations` con estado `Pendiente`. Administración las consulta desde el estado compartido; al cambiar de pestaña o guardar, la app incorpora las nuevas reservas antes de persistir su instantánea.
 - Las imágenes externas son recursos de Unsplash. El formulario de contacto es visual y no envía datos.
 
 ### Supabase de demostración
@@ -27,7 +27,7 @@ Encanto es actualmente un prototipo estático para un único restaurante. Esta d
 - La configuración cliente se carga desde `supabase/config.local.js`; ese archivo está excluido de Git.
 - El esquema relacional está definido en `supabase/setup.sql`.
 - La aplicación operativa carga y guarda el estado compartido mediante las funciones `encanto_demo_load_state()` y `encanto_demo_save_state(jsonb)`.
-- La web pública hace consultas de solo lectura para mostrar el catálogo, aunque las políticas actuales de la base también permiten escrituras anónimas.
+- La web pública consulta el catálogo y permite insertar solicitudes de reserva. Las políticas actuales de la base demo permiten acceso anónimo; no usar información personal real ni aplicar esta configuración a producción.
 
 ## 3. Datos y persistencia
 

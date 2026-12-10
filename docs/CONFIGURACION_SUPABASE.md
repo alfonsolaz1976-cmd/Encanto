@@ -41,11 +41,13 @@ Abre `http://localhost:8000/index.html` para la aplicación operativa o `http://
 ## Cómo se usa la base
 
 - La aplicación operativa carga el estado compartido mediante `encanto_demo_load_state()` y persiste cambios mediante `encanto_demo_save_state(jsonb)`.
-- La web pública consulta `encanto_menu_categories`, `encanto_products` y `encanto_unavailable_menu_items` para construir la carta.
+- La web pública consulta las tablas del catálogo y crea solicitudes en `encanto_reservations` con estado `Pendiente`.
 - Los pedidos, las solicitudes de reserva y los cambios de operación se guardan en la base demo; no son pedidos ni reservas confirmados del restaurante.
 - La columna `encanto_tables.state` es de tipo texto. El estado `Terminado` no necesita una migración SQL.
 
-La persistencia del panel operativo reemplaza la instantánea completa dentro de una transacción. No hay sincronización en tiempo real ni protección ante cambios simultáneos de varias sesiones.
+La persistencia del panel operativo reemplaza la instantánea completa dentro de una transacción. Antes de guardarla, la app incorpora las solicitudes que hayan llegado desde la web para que no se pierdan; al volver a la app, también consulta si hay solicitudes nuevas. No hay sincronización en tiempo real ni protección ante cambios simultáneos de otros datos operativos.
+
+La escritura anónima del formulario es solo para la demo, cuyas políticas permiten acceso público amplio. No envíes datos personales reales ni uses estas políticas en producción.
 
 ## Comprobación y diagnóstico
 

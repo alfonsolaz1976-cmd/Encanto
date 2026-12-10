@@ -26,9 +26,9 @@ Detén el servidor con `Ctrl+C`. Consulta [Configuración de Supabase](docs/CONF
 - **Operaciones de sala:** plano de 12 mesas, comandas y estado de mesa. La mesa pasa a `Terminado` cuando todos sus platos activos de Cocina están en `Listo`.
 - **Cocina y Barra:** estados por línea de pedido y separación por estación. Cocina puede planificar menús semanales y generar necesidades de compra al rechazar un plato por falta de existencias.
 - **Administración:** carta, clientes, reservas, proveedores y necesidades de compra.
-- **Web pública** en `web_originao/`: portada, información del restaurante, carta desde Supabase, selector Español/Inglés/Francés y página que enlaza al formulario de reserva de la app.
+- **Web pública** en `web_originao/`: portada, carta desde Supabase, selector Español/Inglés/Francés y formulario de reservas conectado a la agenda de Administración.
 
-Los pedidos y reservas creados en la aplicación se guardan en la base de demostración, pero no se envían al restaurante como operaciones reales. El formulario de contacto de la web pública tampoco envía ni almacena mensajes.
+Las solicitudes enviadas desde la web se guardan en Supabase como `Pendiente` y aparecen en la agenda de Administración; el restaurante debe revisarlas y confirmarlas. Son datos de demostración, no reservas reales. El formulario de contacto tampoco envía ni almacena mensajes.
 
 ## Supabase
 
