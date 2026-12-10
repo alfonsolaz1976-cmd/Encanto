@@ -3,8 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f5ef">
+    <meta name="theme-color" content="#fff9f4">
     <title data-i18n="booking.title">Reserva tu mesa · Encanto del Norte</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+    <link rel="icon" type="image/png" href="./img/favicon.png">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -13,8 +17,7 @@
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="./index.html" aria-label="Encanto del Norte, inicio" data-i18n-aria-label="brand.label">
-          <span class="brand-name">Encanto</span>
-          <span class="brand-subtitle">del Norte</span>
+          <img class="brand-logo" src="./img/logo.png" alt="Encanto del Norte" width="480" height="250">
         </a>
 
         <div class="header-tools">
@@ -114,6 +117,27 @@
         </div>
       </section>
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="./img/logo.png" alt="Encanto del Norte" width="480" height="250" loading="lazy">
+          <p data-i18n="footer.about">Celebraciones, eventos y comidas en un ambiente cercano.</p>
+        </div>
+        <div class="footer-col">
+          <h2 data-i18n="footer.contact">Contacto</h2>
+          <p>Av. de la Salinera<br>19005 Guadalajara</p>
+          <p><span data-i18n="footer.hours">Horario</span>: 9:00 – 24:00</p>
+          <p><a href="tel:+34949094577">949 094 577</a></p>
+        </div>
+        <nav class="footer-col" aria-label="Información legal" data-i18n-aria-label="footer.legalLabel">
+          <h2 data-i18n="footer.legal">Legal</h2>
+          <a href="https://encantodelnorte.es/aviso-legal/" data-i18n="footer.legalNotice">Aviso legal</a>
+          <a href="https://encantodelnorte.es/politica-de-privacidad/" data-i18n="footer.privacy">Política de privacidad</a>
+          <a href="https://encantodelnorte.es/politica-de-cookies-ue/" data-i18n="footer.cookies">Política de cookies</a>
+          <a href="https://encantodelnorte.es/accesibilidad/" data-i18n="footer.accessibility">Accesibilidad</a>
+        </nav>
+      </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase/config.local.js"></script>

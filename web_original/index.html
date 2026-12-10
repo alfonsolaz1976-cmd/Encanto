@@ -3,8 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f5ef">
+    <meta name="theme-color" content="#fff9f4">
     <title data-i18n="document.title">Encanto del Norte</title>
+    <link rel="icon" type="image/png" href="./img/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -13,8 +17,7 @@
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="./index.html#inicio" aria-label="Encanto del Norte, inicio" data-i18n-aria-label="brand.label">
-          <span class="brand-name">Encanto</span>
-          <span class="brand-subtitle">del Norte</span>
+          <img class="brand-logo" src="./img/logo.png" alt="Encanto del Norte" width="480" height="250">
         </a>
 
         <div class="header-tools">
@@ -86,8 +89,8 @@
           <figure class="about-visual">
             <img
               class="about-image"
-              src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&amp;fit=crop&amp;w=1100&amp;q=85"
-              alt="Interior cálido de un restaurante con mesas preparadas"
+              src="./img/esencia.png"
+              alt="Platos de cocina casera sobre la mesa"
               data-i18n-alt="about.imageAlt"
               loading="lazy"
             >
@@ -104,6 +107,30 @@
             </a>
           </div>
         </div>
+      </section>
+
+      <section class="categories" id="categorias" aria-labelledby="categories-title">
+        <div class="categories-inner">
+          <header class="menu-heading">
+            <p class="eyebrow"><span aria-hidden="true"></span><span data-i18n="categories.eyebrow">Sabores que conquistan</span></p>
+            <h2 id="categories-title" data-i18n="categories.title">Descubre nuestra cocina</h2>
+          </header>
+          <ul class="category-grid">
+            <li><a class="category-card" href="#carta"><img src="./img/cat-1.png" alt="" loading="lazy" width="236" height="400"><span class="category-name" data-i18n="categories.meat">Carnes</span><span class="category-link"><span data-i18n="categories.link">Ver carta</span> <span aria-hidden="true">↗</span></span></a></li>
+            <li><a class="category-card" href="#carta"><img src="./img/cat-2.png" alt="" loading="lazy" width="236" height="400"><span class="category-name" data-i18n="categories.starters">Entrantes</span><span class="category-link"><span data-i18n="categories.link">Ver carta</span> <span aria-hidden="true">↗</span></span></a></li>
+            <li><a class="category-card" href="#carta"><img src="./img/cat-3.png" alt="" loading="lazy" width="236" height="400"><span class="category-name" data-i18n="categories.desserts">Postres</span><span class="category-link"><span data-i18n="categories.link">Ver carta</span> <span aria-hidden="true">↗</span></span></a></li>
+            <li><a class="category-card" href="#carta"><img src="./img/cat-4.png" alt="" loading="lazy" width="236" height="400"><span class="category-name" data-i18n="categories.burgers">Hamburguesas</span><span class="category-link"><span data-i18n="categories.link">Ver carta</span> <span aria-hidden="true">↗</span></span></a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="features" aria-label="Lo que nos define" data-i18n-aria-label="features.label">
+        <ul class="features-inner">
+          <li><img src="./img/icono-1.png" alt="" width="50" height="50"><strong data-i18n="features.homemade">Cocina casera</strong><span data-i18n="features.homemadeText">Recetas de siempre, hechas con cariño.</span></li>
+          <li><img src="./img/icono-2.png" alt="" width="50" height="50"><strong data-i18n="features.fresh">Ingredientes frescos</strong><span data-i18n="features.freshText">Producto seleccionado cada día.</span></li>
+          <li><img src="./img/icono-3.png" alt="" width="50" height="50"><strong data-i18n="features.cozy">Ambiente acogedor</strong><span data-i18n="features.cozyText">Un lugar para disfrutar sin prisas.</span></li>
+          <li><img src="./img/icono-4.png" alt="" width="50" height="50"><strong data-i18n="features.authentic">Sabor auténtico</strong><span data-i18n="features.authenticText">El sabor de la cocina tradicional.</span></li>
+        </ul>
       </section>
 
       <section class="menu-preview" id="carta" aria-labelledby="menu-title">
@@ -127,6 +154,14 @@
           </div>
 
           <p class="menu-disclaimer" data-i18n="menu.disclaimer">Los precios y la disponibilidad pueden cambiar. Confirma los detalles con el restaurante.</p>
+        </div>
+      </section>
+
+      <section class="booking-cta" aria-labelledby="cta-title">
+        <div class="booking-cta-inner">
+          <h2 id="cta-title" data-i18n="cta.title">Reserva tu mesa</h2>
+          <p data-i18n="cta.text">Celebra con nosotros tus momentos especiales. Cuéntanos cuándo vienes y te esperamos.</p>
+          <a class="button button--primary" href="./reservas.html"><span data-i18n="cta.button">Infórmate</span> <span aria-hidden="true">↗</span></a>
         </div>
       </section>
 
@@ -190,6 +225,27 @@
         </div>
       </section>
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="./img/logo.png" alt="Encanto del Norte" width="480" height="250" loading="lazy">
+          <p data-i18n="footer.about">Celebraciones, eventos y comidas en un ambiente cercano.</p>
+        </div>
+        <div class="footer-col">
+          <h2 data-i18n="footer.contact">Contacto</h2>
+          <p>Av. de la Salinera<br>19005 Guadalajara</p>
+          <p><span data-i18n="footer.hours">Horario</span>: 9:00 – 24:00</p>
+          <p><a href="tel:+34949094577">949 094 577</a></p>
+        </div>
+        <nav class="footer-col" aria-label="Información legal" data-i18n-aria-label="footer.legalLabel">
+          <h2 data-i18n="footer.legal">Legal</h2>
+          <a href="https://encantodelnorte.es/aviso-legal/" data-i18n="footer.legalNotice">Aviso legal</a>
+          <a href="https://encantodelnorte.es/politica-de-privacidad/" data-i18n="footer.privacy">Política de privacidad</a>
+          <a href="https://encantodelnorte.es/politica-de-cookies-ue/" data-i18n="footer.cookies">Política de cookies</a>
+          <a href="https://encantodelnorte.es/accesibilidad/" data-i18n="footer.accessibility">Accesibilidad</a>
+        </nav>
+      </div>
+    </footer>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase/config.local.js"></script>
     <script src="./translations.js" defer></script>
