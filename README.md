@@ -15,8 +15,8 @@ python3 -m http.server 8000
 Abre:
 
 - Aplicación de gestión: <http://localhost:8000/index.html>
-- Web pública: <http://localhost:8000/web_originao/>
-- Página de reservas: <http://localhost:8000/web_originao/reservas.html>
+- Web pública: <http://localhost:8000/web_original/>
+- Página de reservas: <http://localhost:8000/web_original/reservas.html>
 
 Detén el servidor con `Ctrl+C`. Consulta [Configuración de Supabase](docs/CONFIGURACION_SUPABASE.md) para conectar una copia local.
 
@@ -26,7 +26,7 @@ Detén el servidor con `Ctrl+C`. Consulta [Configuración de Supabase](docs/CONF
 - **Operaciones de sala:** plano de 12 mesas, comandas y estado de mesa. La mesa pasa a `Terminado` cuando todos sus platos activos de Cocina están en `Listo`.
 - **Cocina y Barra:** estados por línea de pedido y separación por estación. Cocina puede planificar menús semanales y generar necesidades de compra al rechazar un plato por falta de existencias.
 - **Administración:** carta, clientes, reservas, proveedores y necesidades de compra.
-- **Web pública** en `web_originao/`: portada, carta desde Supabase, selector Español/Inglés/Francés y formulario de reservas conectado a la agenda de Administración.
+- **Web pública** en `web_original/`: portada, carta desde Supabase, selector Español/Inglés/Francés y formulario de reservas conectado a la agenda de Administración.
 
 Las solicitudes enviadas desde la web se guardan en Supabase como `Pendiente` y aparecen en la agenda de Administración; el restaurante debe revisarlas y confirmarlas. Son datos de demostración, no reservas reales. El formulario de contacto tampoco envía ni almacena mensajes.
 
@@ -47,6 +47,6 @@ La base actualmente conectada es de **demostración** y permite acceso anónimo 
 ## Estructura principal
 
 - `index.html`: aplicación operativa autocontenida.
-- `web_originao/`: web pública, estilos, traducciones y página de reservas.
+- `web_original/`: web pública, estilos, traducciones y página de reservas.
 - `supabase/setup.sql`: esquema relacional, políticas de demo y funciones de carga/guardado.
 - `supabase/config.example.js`: plantilla no sensible para la configuración local.

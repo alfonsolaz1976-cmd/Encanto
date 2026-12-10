@@ -15,7 +15,7 @@ Encanto es actualmente un prototipo estático para un único restaurante. Esta d
 
 ### Web pública
 
-- Archivos: `web_originao/index.html`, `styles.css`, `script.js`, `translations.js` y `reservas.html`.
+- Archivos: `web_original/index.html`, `styles.css`, `script.js`, `translations.js` y `reservas.html`.
 - Sitio estático responsive con portada, sección informativa, carta y contacto.
 - Español, Inglés y Francés se aplican en el navegador; la preferencia de idioma se guarda en `localStorage`.
 - La carta pública consulta directamente las tablas de categorías, productos y productos no disponibles.

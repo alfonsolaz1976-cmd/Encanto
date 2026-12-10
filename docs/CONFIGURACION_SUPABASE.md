@@ -6,7 +6,7 @@
 
 - `supabase/config.example.js`: plantilla que se puede guardar en Git.
 - `supabase/config.local.js`: configuración local activa, excluida de Git.
-- La aplicación carga `./supabase/config.local.js`; la web de `web_originao/` carga `../supabase/config.local.js`.
+- La aplicación carga `./supabase/config.local.js`; la web de `web_original/` carga `../supabase/config.local.js`.
 
 La configuración necesita la URL del proyecto Supabase y la clave pública `publishable` o `anon`. No pongas claves `service_role`, contraseñas de base de datos ni tokens privados en archivos cliente.
 
@@ -36,7 +36,7 @@ Desde la raíz del repositorio:
 python3 -m http.server 8000
 ```
 
-Abre `http://localhost:8000/index.html` para la aplicación operativa o `http://localhost:8000/web_originao/` para la web pública. No se recomienda abrir los archivos con `file://`.
+Abre `http://localhost:8000/index.html` para la aplicación operativa o `http://localhost:8000/web_original/` para la web pública. No se recomienda abrir los archivos con `file://`.
 
 ## Cómo se usa la base
 

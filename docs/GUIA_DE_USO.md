@@ -42,7 +42,7 @@ Los pedidos y las reservas no se envían al restaurante como operaciones reales 
 
 ## Web pública
 
-En `web_originao/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. En `reservas.html`, completa nombre, teléfono o correo, fecha, hora y comensales para enviar una solicitud a Supabase. Administración la verá en **Agenda de reservas** con estado `Pendiente`; debe revisarla y confirmarla. Si la app ya estaba abierta, vuelve a ella para que actualice las nuevas solicitudes. El formulario de contacto es de muestra y no envía datos.
+En `web_original/` se puede consultar la información del restaurante y la carta cargada desde Supabase. El selector permite Español, Inglés y Francés. En `reservas.html`, completa nombre, teléfono o correo, fecha, hora y comensales para enviar una solicitud a Supabase. Administración la verá en **Agenda de reservas** con estado `Pendiente`; debe revisarla y confirmarla. Si la app ya estaba abierta, vuelve a ella para que actualice las nuevas solicitudes. El formulario de contacto es de muestra y no envía datos.
 
 ## Datos de prueba
 
