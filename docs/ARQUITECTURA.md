@@ -1,74 +1,60 @@
-# ENCANTO — Arquitectura funcional
+# Encanto — Arquitectura actual y objetivo
 
-## 1. Objetivo
-Aplicación web adaptable a móvil, tablet y ordenador para gestionar un único restaurante: Encanto del Norte. Los módulos son independientes en interfaz y permisos, pero comparten un núcleo central de datos y reglas de negocio.
+## 1. Alcance
 
-## 2. Modelo de acceso
-Acceso centralizado con selección de perfil. Perfiles previstos:
-1. Cliente
-2. Mesa
-3. Barra
-4. Cocina
-5. Administración
+Encanto es actualmente un prototipo estático para un único restaurante. Esta documentación separa la arquitectura que existe en el repositorio de las capacidades que se habían planteado para una futura versión. Las funciones de producción enumeradas como pendientes no están implementadas.
 
-En producción, cada empleado tendrá una cuenta y permisos asignados. La selección de perfil de la demo solo simula el acceso; no constituye autenticación ni control de seguridad real.
+## 2. Componentes actuales
 
-## 3. Módulos y dashboards
+### Aplicación operativa
 
-### Cliente
-- Inicio y carta digital.
-- Categorías, productos, fotografías, ingredientes, alérgenos, precios, extras y variantes.
-- Pedidos desde QR de mesa y pedidos externos para recogida o domicilio.
-- Reservas y seguimiento de pedidos.
-- Solicitudes de atención desde la mesa.
-- Enlace al perfil de Instagram: https://www.instagram.com/encantodelnorte/
+- Punto de entrada: `index.html`.
+- HTML, CSS y JavaScript se mantienen en un único archivo, sin framework ni proceso de build.
+- Incluye los perfiles Cliente, Mesa, Barra, Cocina y Administración. La selección de perfil solo cambia la pantalla visible; no autentica al usuario ni impone permisos.
+- La librería `supabase-js` v2 se carga desde un CDN.
 
-### Mesa
-- Plano de sala por zonas y mesas.
-- Estado de ocupación y reservas.
-- Apertura y asignación de mesas.
-- Comandas, modificaciones y solicitudes de atención.
-- Avisos de platos listos y proceso de cobro/cierre.
+### Web pública
 
-### Barra
-- Cola de comandas de bebidas.
-- Estados: pendiente, preparando y lista.
-- Priorización y avisos de productos agotados.
-- Confirmación de entrega a sala o pedido externo.
+- Archivos: `web_originao/index.html`, `styles.css`, `script.js`, `translations.js` y `reservas.html`.
+- Sitio estático responsive con portada, sección informativa, carta y contacto.
+- Español, Inglés y Francés se aplican en el navegador; la preferencia de idioma se guarda en `localStorage`.
+- La carta pública consulta directamente las tablas de categorías, productos y productos no disponibles.
+- La página de reservas enlaza al formulario de demostración del perfil Cliente de la aplicación.
+- Las imágenes externas son recursos de Unsplash. El formulario de contacto es visual y no envía datos.
 
-### Cocina
-- Pantalla de cocina (KDS).
-- Comandas ordenadas por prioridad y antigüedad.
-- División por estaciones y gestión por plato.
-- Estados de preparación, incidencias y avisos de platos listos.
-- No cerrar una comanda completa mientras queden platos pendientes; permitir notificar cada plato individualmente.
+### Supabase de demostración
 
-### Administración
-- Indicadores globales, ventas, ticket medio y reservas.
-- Configuración de carta, precios, extras y disponibilidad.
-- Recetas, ingredientes, alérgenos y escandallos.
-- Inventario, mermas, compras y proveedores.
-- Personal, roles y permisos.
-- Clientes, reservas, reparto, caja, cierres e informes.
+- La configuración cliente se carga desde `supabase/config.local.js`; ese archivo está excluido de Git.
+- El esquema relacional está definido en `supabase/setup.sql`.
+- La aplicación operativa carga y guarda el estado compartido mediante las funciones `encanto_demo_load_state()` y `encanto_demo_save_state(jsonb)`.
+- La web pública hace consultas de solo lectura para mostrar el catálogo, aunque las políticas actuales de la base también permiten escrituras anónimas.
 
-## 4. Arquitectura técnica propuesta
-- Frontend: aplicación web responsive y PWA.
-- Backend: API central con reglas de negocio y autorización.
-- Base de datos: PostgreSQL.
-- Comunicación: eventos en tiempo real para sincronizar pedidos y estados.
-- Dispositivos: tablets como equipo principal para Mesa, Barra y Cocina; Administración en tablet u ordenador.
-- Integraciones futuras: impresoras de cocina/barra, pasarela de pago, notificaciones y servicios de reparto.
-- Despliegue: nube, con revisión de seguridad, copias de respaldo y normativa fiscal española antes de producción.
+## 3. Datos y persistencia
 
-## 5. Entidades principales
-Usuarios, roles, permisos, clientes, zonas, mesas, reservas, productos, categorías, ingredientes, alérgenos, recetas, pedidos, líneas de pedido, comandas, estaciones, pagos, cierres de caja, inventario, movimientos de stock, proveedores, compras, repartos, solicitudes de atención y auditoría.
+Las tablas de `setup.sql` abarcan categorías y productos, clientes, mesas, pedidos y líneas, reservas, proveedores, necesidades de compra, menús semanales, productos no disponibles y ajustes de la demo.
 
-## 6. Principios
-- Un pedido se registra una sola vez.
-- Un pedido mixto se distribuye automáticamente entre Barra y Cocina.
-- La disponibilidad del producto se comparte con la carta digital.
-- Los platos listos notifican a Mesa y al cliente cuando corresponda.
-- Recogida y domicilio siguen circuitos diferenciados.
-- El pago confirmado cierra la cuenta y actualiza Administración.
-- Los cambios relevantes guardan usuario, fecha y hora.
-- Los módulos comparten datos, pero cada perfil solo accede a las funciones autorizadas.
+La aplicación de gestión mantiene un estado común en el navegador y lo guarda como una instantánea mediante una función transaccional que reemplaza el contenido de las tablas. La transacción evita escrituras parciales, pero no resuelve conflictos entre sesiones: si dos sesiones guardan cambios al mismo tiempo, una puede sobrescribir los de la otra. No hay suscripciones en tiempo real.
+
+La web pública lee las tablas `encanto_menu_categories`, `encanto_products` y `encanto_unavailable_menu_items`. El precio y la disponibilidad que muestra dependen de esos datos.
+
+## 4. Flujos operativos implementados
+
+- Las líneas de pedido se asignan a Cocina o Barra y mantienen estados individuales.
+- Los pedidos de demostración pueden aparecer en las vistas de Cliente, Mesa, Barra, Cocina y Administración.
+- Las necesidades pueden introducirse manualmente o generarse al rechazar un plato desde Cocina, si existe un proveedor activo.
+- Una mesa pasa a `Terminado` cuando todas sus líneas activas asignadas a Cocina están en `Listo`. Las líneas `Entregado` y `Rechazado` no se consideran activas para ese cálculo. Al añadir un nuevo plato desde Mesa, la comanda queda pendiente y la mesa vuelve a `Ocupada`.
+- El estado de la mesa se guarda en la columna de texto `encanto_tables.state`; no requiere una migración de esquema.
+
+## 5. Acceso y límites de seguridad
+
+- La selección de perfil es una simulación, no autenticación.
+- No existen cuentas de personal, control de roles en el servidor ni registro de auditoría.
+- `setup.sql` habilita políticas de demo que conceden lectura y escritura al rol anónimo (`anon`) en las tablas compartidas y permiten ejecutar las funciones de persistencia.
+- La clave `publishable`/`anon` está diseñada para uso en cliente, pero las políticas abiertas hacen que la base no sea segura para datos reales.
+- No hay integración de pagos, envío real de pedidos, confirmación de reservas, impresión de comandas ni gestión de inventario físico.
+
+No se debe desplegar esta configuración para operar el restaurante. La producción requiere un proyecto Supabase separado, autenticación, permisos aplicados en servidor, políticas RLS restrictivas, flujos públicos limitados y copias de seguridad.
+
+## 6. Evolución pendiente
+
+La arquitectura prevista para producción deberá sustituir la selección de perfil y la instantánea compartida por autenticación y operaciones autorizadas por rol. También deberá definir cómo se sincronizan los cambios concurrentes, cómo se reciben pedidos y reservas públicas, y qué servicios externos se usarán para pagos, notificaciones e impresión.

@@ -1,0 +1,60 @@
+# Configuración de Supabase para la demo
+
+> Esta guía es solo para la demo. Las políticas actuales permiten operaciones anónimas de lectura y escritura. No uses datos reales ni esta configuración en producción.
+
+## Archivos de configuración
+
+- `supabase/config.example.js`: plantilla que se puede guardar en Git.
+- `supabase/config.local.js`: configuración local activa, excluida de Git.
+- La aplicación carga `./supabase/config.local.js`; la web de `web_originao/` carga `../supabase/config.local.js`.
+
+La configuración necesita la URL del proyecto Supabase y la clave pública `publishable` o `anon`. No pongas claves `service_role`, contraseñas de base de datos ni tokens privados en archivos cliente.
+
+Si `config.local.js` todavía no existe, copia la plantilla:
+
+```bash
+cp supabase/config.example.js supabase/config.local.js
+```
+
+Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescribas: contiene la configuración de esta máquina.
+
+## Crear otra base de demo
+
+1. Crea un proyecto Supabase separado para pruebas.
+2. Revisa `supabase/setup.sql` antes de ejecutarlo en el SQL Editor del proyecto.
+3. Ejecuta el script para crear las tablas, las políticas demo y las funciones de carga/guardado.
+4. Configura `supabase/config.local.js` con la URL y la clave pública de ese proyecto.
+5. Sirve el repositorio por HTTP y abre la aplicación. Si la función de carga no encuentra estado compartido, la aplicación inicializa el estado de demostración.
+
+El script incluye una migración desde la antigua tabla `encanto_demo_state` y, tras migrar, elimina esa tabla. Antes de volver a ejecutar el SQL en una base con datos, revisa el script y realiza una copia de seguridad.
+
+## Ejecutar la demo local
+
+Desde la raíz del repositorio:
+
+```bash
+python3 -m http.server 8000
+```
+
+Abre `http://localhost:8000/index.html` para la aplicación operativa o `http://localhost:8000/web_originao/` para la web pública. No se recomienda abrir los archivos con `file://`.
+
+## Cómo se usa la base
+
+- La aplicación operativa carga el estado compartido mediante `encanto_demo_load_state()` y persiste cambios mediante `encanto_demo_save_state(jsonb)`.
+- La web pública consulta `encanto_menu_categories`, `encanto_products` y `encanto_unavailable_menu_items` para construir la carta.
+- Los pedidos, las solicitudes de reserva y los cambios de operación se guardan en la base demo; no son pedidos ni reservas confirmados del restaurante.
+- La columna `encanto_tables.state` es de tipo texto. El estado `Terminado` no necesita una migración SQL.
+
+La persistencia del panel operativo reemplaza la instantánea completa dentro de una transacción. No hay sincronización en tiempo real ni protección ante cambios simultáneos de varias sesiones.
+
+## Comprobación y diagnóstico
+
+- La aplicación debe indicar **Supabase conectado**.
+- La web pública debe mostrar la carta o un mensaje explícito de error, no una carta estática alternativa.
+- Si aparece **Modo local: falta configurar Supabase**, revisa que `config.local.js` exista, se cargue desde la ruta correcta y contenga ambos valores requeridos.
+- Si aparece **Sin conexión a Supabase**, revisa URL, clave, disponibilidad del proyecto y que `setup.sql` se haya aplicado.
+- No pegues claves privadas ni datos de clientes en incidencias, capturas o repositorios públicos.
+
+## Situación de la base actual
+
+La base activa de la demo fue comprobada el 10 de diciembre de 2026: las tablas de catálogo respondían y la función de carga devolvía un estado con la versión esperada. No es necesario volver a ejecutar `setup.sql` por el estado `Terminado`.
