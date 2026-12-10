@@ -1338,3 +1338,21 @@ main {
     transition: none;
   }
 }
+
+.back-to-top {
+  display: flex;
+  width: min(100%, var(--content-width));
+  margin: 2.5rem auto 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgb(255 255 255 / 22%);
+  justify-content: center;
+  gap: 0.5rem;
+  color: #ffbc7d;
+  font-weight: 700;
+}
+
+.back-to-top:hover,
+.back-to-top:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+}

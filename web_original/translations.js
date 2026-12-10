@@ -1,6 +1,7 @@
 window.ENCANTO_TRANSLATIONS = {
   es: {
     ui: {
+      "footer.backToTop": "Volver arriba",
       "categories.eyebrow": "Sabores que conquistan",
       "categories.title": "Descubre nuestra cocina",
       "categories.meat": "Carnes",
@@ -118,6 +119,7 @@ window.ENCANTO_TRANSLATIONS = {
   },
   en: {
     ui: {
+      "footer.backToTop": "Back to top",
       "categories.eyebrow": "Flavours that win you over",
       "categories.title": "Discover our cuisine",
       "categories.meat": "Meats",
@@ -288,6 +290,7 @@ window.ENCANTO_TRANSLATIONS = {
   },
   fr: {
     ui: {
+      "footer.backToTop": "Retour en haut",
       "categories.eyebrow": "Des saveurs qui séduisent",
       "categories.title": "Découvrez notre cuisine",
       "categories.meat": "Viandes",
