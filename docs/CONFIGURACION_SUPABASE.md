@@ -23,7 +23,7 @@ Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescri
 1. Crea un proyecto Supabase separado para pruebas.
 2. Revisa `supabase/setup.sql` antes de ejecutarlo en el SQL Editor del proyecto.
 3. Ejecuta el script para crear las tablas, las políticas demo y las funciones de carga/guardado.
-4. Ejecuta después `supabase/clientes_web.sql`: crea la tabla de mensajes del formulario de contacto y la función con la que la web reconoce a un cliente por teléfono o correo. Sin él, el contacto no se guarda y la web no saluda por el nombre.
+4. Ejecuta después `supabase/clientes_web.sql`. Crea las tablas de los mensajes de contacto, de las direcciones de los clientes y de los datos de los pedidos web, y las funciones con las que la web reconoce a un cliente, lo registra, completa su ficha, rellena el formulario de pedido y crea el pedido. Sin él, el contacto y los pedidos no se guardan y la web no saluda por el nombre. Cada vez que cambies `setup.sql` o `clientes_web.sql`, ejecuta los dos en ese orden.
 5. Configura `supabase/config.local.js` con la URL y la clave pública de ese proyecto.
 6. Sirve el repositorio por HTTP y abre la aplicación. Si la función de carga no encuentra estado compartido, la aplicación inicializa el estado de demostración.
 
@@ -32,6 +32,16 @@ Edita la copia local con los valores del proyecto. Si ya existe, no la sobrescri
 Al enviar una reserva o un mensaje de contacto, la web llama a `encanto_public_find_client` con el teléfono o el correo. Si coincide **un único** cliente, saluda por su nombre de pila y la reserva queda enlazada a su ficha. Si no hay coincidencia, o hay varias, no saluda por el nombre y todo se guarda igualmente. La reserva guarda el teléfono (obligatorio) y el correo (opcional) en columnas separadas, `phone` y `email`, y sigue rellenando `contact` con «teléfono · correo» porque la aplicación de gestión lo lee. Las reservas anteriores se reparten solas al ejecutar `clientes_web.sql`. Para evitar duplicados, del teléfono se eliminan todos los espacios en blanco antes de compararlo (`600 000 101` y `600000101` son el mismo), y el correo se compara en mayúsculas. La web guarda el teléfono ya sin espacios. Un prefijo distinto (`+34600000101` frente a `600000101`) cuenta como otro teléfono.
 
 La función solo devuelve el id y el nombre de pila, nunca una lista, y la web no lee la tabla de clientes. Aun así, con la clave pública cualquiera puede comprobar si un teléfono o correo concreto es de un cliente. Con datos reales habría que limitar los intentos y no revelar el nombre hasta confirmar el contacto por otra vía.
+
+### Pedidos para llevar desde la web
+
+El botón «Hacer pedido» llama a `encanto_public_place_order`, que valida y calcula todo en el servidor (los precios salen de la carta, no del navegador) y crea un pedido `WEB-nnnn` en estado Pendiente, de tipo «Para llevar» o «A domicilio». Antes, al salir del teléfono o del correo, el formulario llama a `encanto_public_client_profile` para rellenar los campos vacíos con la ficha.
+
+- **`encanto_client_addresses`**: la dirección de entrega de cada cliente. Va aparte de `encanto_clients` porque `encanto_demo_save_state` borra y reinserta esa tabla y la aplicación no conoce la dirección.
+- **`encanto_web_order_info`**: el teléfono, el correo y la dirección de entrega de cada pedido. La aplicación de gestión no los muestra, así que quien reparta tiene que consultar esta tabla en el panel de Supabase.
+- Las dos tablas están cerradas al rol anónimo: solo las leen y escriben las funciones.
+- **Riesgo asumido en la demo:** `encanto_public_client_profile` devuelve el nombre completo, el correo y la dirección con un solo dato. Con clientes reales habría que exigir dos datos que coincidan, o autenticación, y limitar intentos.
+- Si cambia la firma de una función, hay que borrar la anterior (`drop function`): en PostgreSQL otra firma crea otra función y las dos quedarían a la vez. `clientes_web.sql` ya lo hace.
 
 El script incluye una migración desde la antigua tabla `encanto_demo_state` y, tras migrar, elimina esa tabla. Antes de volver a ejecutar el SQL en una base con datos, revisa el script y realiza una copia de seguridad.
 

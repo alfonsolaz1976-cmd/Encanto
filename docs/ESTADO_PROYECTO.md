@@ -30,7 +30,16 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 - En la reserva, el teléfono (obligatorio) y el correo (opcional) van en casillas y columnas separadas, `phone` y `email`. La columna `contact` se sigue rellenando con «teléfono · correo» porque la aplicación de gestión la lee. Las reservas anteriores se repartieron solas al ejecutar `clientes_web.sql`.
 - Al reconocer a un cliente con ficha, la web completa en ella los datos que faltan y acaba de escribir, y se lo dice en el popup («hemos añadido tu correo electrónico a tu ficha»). Solo rellena huecos: un dato que la ficha ya tiene no se sobrescribe, tampoco se usa un contacto que ya sea de otra ficha ni se cambia el nombre. La ficha se toma de la propia reserva web y no del navegador. Registrarse sobre una ficha existente también la completa.
 - El formulario de contacto guarda los mensajes en la tabla `encanto_contact_messages`, donde el público solo puede insertar (no leer ni borrar).
-- `encanto_demo_save_state` conserva las fichas `CLI-WEB-*` y las reservas `RSV-WEB-*` creadas desde la web (de la app solo toma el estado y las notas de estas reservas) y deriva `phone` y `email` de `contact` en las reservas de la app. Sin ese cambio, un guardado de la aplicación habría borrado lo creado desde la web.
+- `encanto_demo_save_state` conserva las fichas `CLI-WEB-*` y las reservas `RSV-WEB-*` creadas desde la web (de la app solo toma el estado y las notas de estas reservas) y deriva `phone` y `email` de `contact` en las reservas de la app. Sin ese cambio, un guardado de la aplicación habría borrado lo creado desde la web. También guarda y devuelve los enlaces de reservas y pedidos web a fichas de la aplicación (`CLI-001`…), que se perdían al borrar y reinsertar los clientes.
+- **Pedido para llevar desde la web.** En «Comidas para llevar», junto al botón del teléfono, hay un botón «Hacer pedido» que abre un formulario modal accesible:
+  - **Identificación:** nombre, teléfono y correo, obligatorios. No hay contraseña ni código: es identificación, no autenticación.
+  - **Autorrelleno:** al salir del teléfono o del correo, si pertenece a una ficha se cargan nombre, teléfono, correo y dirección. Solo rellena campos vacíos y no pisa lo que la persona ya haya escrito. Lo resuelve `encanto_public_client_profile`.
+  - **Platos:** los de la carta de Supabase con cantidad de 0 a 20 y total. Un plato «Consultar» se pide sin sumar al total y se avisa.
+  - **Recoger o llevar a casa:** al recoger se elige la hora (cada 15 minutos, desde 30 minutos después de ahora). A casa muestra calle y número, piso o puerta (opcional), código postal de 5 cifras y localidad. La dirección que ya tenga la ficha se rellena sola.
+  - **Resultado:** el pedido nace «Pendiente», de tipo «Para llevar» y ubicación «Recogida» o «A domicilio» y «Domicilio», con id `WEB-nnnn`, y el restaurante lo acepta desde la aplicación. El diálogo dice «recibido», no «confirmado», saluda si hay ficha u ofrece registrarse si no, y registrarse enlaza el pedido a la ficha.
+  - **El servidor valida todo** (`encanto_public_place_order`): los precios salen de la carta y no del navegador, solo se admiten platos activos y disponibles, 1 a 20 por línea, 1 a 30 líneas, hora y dirección válidas, y hasta 5 pedidos pendientes al día por teléfono o correo. Todo va a la estación Cocina, porque la carta no tiene bebidas.
+  - **Dónde se guardan los datos:** la dirección de las fichas en `encanto_client_addresses`, y el teléfono, correo y dirección de entrega de cada pedido en `encanto_web_order_info`. Las dos tablas están cerradas al rol anónimo: solo las leen y escriben las funciones. Una dirección que la ficha ya tiene nunca se sobrescribe.
+  - Los textos están en español, inglés y francés. Las notas se quitaron del formulario.
 
 ## Límites conocidos
 
@@ -41,6 +50,9 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 - La aplicación guarda una instantánea completa. Dos sesiones pueden sobrescribirse entre sí.
 - Los mensajes del formulario de contacto se guardan en Supabase pero no llegan por email ni avisan al restaurante: solo se ven en la tabla `encanto_contact_messages`, y la aplicación de gestión no los muestra.
 - Con la clave pública, cualquiera puede comprobar si un teléfono o correo concreto es de un cliente o ha reservado antes, y ver su nombre de pila. También puede crear fichas y borrar clientes (la política de demo concede escritura anónima). Es aceptable en la demo; con datos reales habría que limitar intentos, no revelar el nombre hasta confirmar el contacto por otra vía y quitar la escritura anónima.
+- **El autorrelleno del pedido devuelve datos personales con un solo dato** (nombre completo, correo y dirección) a cualquiera con la clave pública que escriba el teléfono o el correo de una ficha. Es un riesgo asumido para la demo, con datos ficticios, y no es aceptable con clientes reales: habría que exigir dos datos que coincidan o autenticación, y limitar intentos.
+- **La aplicación de gestión no muestra el contacto ni la dirección de entrega de los pedidos web**, porque usa la misma clave pública y esos datos no pueden ser legibles con ella. Quien reparta tiene que consultar `encanto_web_order_info` en el panel de Supabase. Mostrarlos en la aplicación exige autenticación real.
+- Una dirección que la ficha ya tiene no se actualiza si el cliente escribe otra en un pedido: la nueva solo queda en el pedido. No hay cobro, ni zonas ni costes de reparto, y el pedido no comprueba el horario del restaurante.
 - Las reservas y fichas creadas desde la web no se pueden borrar desde la aplicación de gestión: `save_state` las conserva. La aplicación hoy solo permite cambiar el estado de una reserva (Pendiente, Confirmada, Cancelada).
 - No hay herramientas de build ni una suite automatizada de pruebas configurada.
 - Los enlaces legales del pie (aviso legal, privacidad, cookies, accesibilidad) apuntan a las páginas de `encantodelnorte.es`, porque en esta web no existen. No se ha incluido el banner del Kit Digital de esa web.
@@ -49,12 +61,12 @@ Encanto dispone de una aplicación de gestión, una web pública y una base Supa
 
 La configuración local `supabase/config.local.js` existe y está excluida de Git. El 10 de diciembre de 2026 se verificó, tras ejecutar `supabase/setup.sql` completo:
 
-- **Lectura:** las 12 tablas `encanto_*` responden al rol anónimo y `encanto_demo_load_state()` devuelve un estado compatible con la aplicación (5 pedidos, 12 mesas, 6 clientes, 5 reservas, 41 platos, 8 categorías).
+- **Lectura:** las 12 tablas `encanto_*` responden al rol anónimo y `encanto_demo_load_state()` devuelve un estado compatible con la aplicación (en la primera verificación: 5 pedidos, 12 mesas, 6 clientes, 5 reservas, 41 platos y 8 categorías; los recuentos de clientes y reservas crecen con las pruebas hechas desde la web).
 - **Escritura:** `encanto_demo_save_state()` guarda y el cambio se lee de vuelta. Se probó con un guardado idéntico, un cambio de un campo y la restauración del estado original, que quedó sin diferencias.
 
 Antes de ejecutar el SQL completo, la carta se leía pero el resto de tablas y las dos funciones devolvían `permission denied`: si reaparece, falta aplicar `setup.sql`. La prueba se hizo contra la API, no desde la interfaz; no se ha validado en el navegador. En redes con inspección TLS, Node necesita `NODE_OPTIONS=--use-system-ca` para llamar a Supabase desde scripts; el navegador no se ve afectado.
 
-Orden de instalación: primero `supabase/setup.sql` y después `supabase/clientes_web.sql`; los dos se pueden repetir sin borrar datos. `setup.sql` crea también las funciones de normalización y las columnas `phone` y `email` de las reservas, porque `save_state` las usa. Si las funciones `encanto_norm_phone` y `encanto_norm_email` no son ejecutables por el rol anónimo, el guardado de la aplicación falla con `permission denied for function encanto_norm_phone`: se vio y se corrigió el 10 de diciembre de 2026.
+Orden de instalación: primero `supabase/setup.sql` y después `supabase/clientes_web.sql`; los dos se pueden repetir sin borrar datos y hay que ejecutar los dos cada vez que cambien. `clientes_web.sql` borra y vuelve a crear las funciones cuya firma cambia (`encanto_public_register_client` y `encanto_public_place_order`): en PostgreSQL otra firma crea otra función y no sustituye a la anterior. `setup.sql` crea también las funciones de normalización y las columnas `phone` y `email` de las reservas, porque `save_state` las usa. Si las funciones `encanto_norm_phone` y `encanto_norm_email` no son ejecutables por el rol anónimo, el guardado de la aplicación falla con `permission denied for function encanto_norm_phone`: se vio y se corrigió el 10 de diciembre de 2026.
 
 Verificación del 10 de diciembre de 2026, contra la API con copia del estado y limpieza posterior (el estado final quedó idéntico al inicial):
 
@@ -62,7 +74,16 @@ Verificación del 10 de diciembre de 2026, contra la API con copia del estado y 
 - **Registro y completado:** crea la ficha sin duplicar, enlaza la reserva, completa huecos, no sobrescribe un correo distinto, rechaza reservas ajenas o inexistentes, y las funciones internas no se pueden invocar desde fuera.
 - **Guardado de la aplicación:** conserva las fichas y reservas web, toma de la aplicación el estado y las notas de las reservas web y deriva `phone` de las reservas propias.
 
-No se ha visto el popup en el navegador: Edge sin ventana no abre el puerto de depuración en el equipo donde se desarrolló, así que la interfaz solo está comprobada leyendo el código y con la API.
+Verificación del pedido, el 10 de diciembre de 2026, contra la API con copia del estado y limpieza posterior (41 comprobaciones, estado final idéntico al inicial):
+
+- **Pedido:** recoger y a domicilio crean el tipo y la ubicación correctos en estado Pendiente; los precios los pone el servidor aunque el navegador mande otros; se rechazan cantidades, líneas, hora, teléfono, correo, nombre, dirección y platos no válidos o no disponibles sin dejar pedidos a medias; y se aplica el tope de 5 pendientes por contacto.
+- **Ficha y dirección:** el perfil se obtiene por teléfono o por correo (en mayúsculas), la dirección se guarda solo si la ficha no tenía, una distinta no la sobrescribe, y registrarse tras el pedido enlaza el pedido a la ficha, no a la de otra persona.
+- **Cierres:** las direcciones, el contacto y la dirección de entrega no se pueden leer ni escribir con la clave pública (401).
+- **Guardado de la aplicación:** conserva los pedidos web con sus líneas, la dirección de las fichas y los enlaces a fichas de la aplicación, y toma de la aplicación el estado del pedido y de cada línea.
+
+Fallos que aparecieron al verificar y ya están corregidos: el guardado de la aplicación anulaba el enlace de una reserva web a una ficha de la aplicación, y una referencia ambigua a `client_id` en `encanto_public_place_order` impedía los pedidos a domicilio de clientes con ficha.
+
+No se ha visto el popup ni el formulario de pedido en el navegador: Edge sin ventana no abre el puerto de depuración en el equipo donde se desarrolló, así que la interfaz solo está comprobada leyendo el código y con la API.
 
 El estado `Terminado` usa la columna de texto existente `encanto_tables.state`; no requiere actualización de la base de datos.
 
@@ -75,7 +96,7 @@ El estado `Terminado` usa la columna de texto existente `encanto_tables.state`; 
 
 ## Próximos pasos posibles
 
-1. Probar en el navegador el popup (cliente con ficha, sin ficha y registro, en reserva y contacto) y mostrar los mensajes de contacto y las fichas web en la aplicación de gestión. Validar visualmente los perfiles operativos con datos ficticios. La web pública (escritorio y móvil), el pie de reservas y el horario del pie ya los verificó la persona responsable el 10 de diciembre de 2026.
+1. Probar en el navegador el popup (cliente con ficha, sin ficha y registro, en reserva, contacto y pedido) y el formulario de pedido (autorrelleno, recoger y a domicilio), y mostrar los mensajes de contacto, las fichas web y los datos de entrega de los pedidos en la aplicación de gestión. Validar visualmente los perfiles operativos con datos ficticios. La web pública (escritorio y móvil), el pie de reservas y el horario del pie ya los verificó la persona responsable el 10 de diciembre de 2026.
 2. Sustituir los indicadores ilustrativos por métricas reales solo cuando se defina el alcance de caja y ventas.
 3. Antes de producción, diseñar autenticación, permisos, RLS, API pública para pedidos/reservas y política de copias de seguridad.
 4. Definir pasarela de pago, zonas/costes de reparto y reglas de confirmación si se quieren pedidos online reales.
